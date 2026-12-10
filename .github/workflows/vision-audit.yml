@@ -8,7 +8,7 @@ on:
         default: '60'
       sources:
         description: 'source ids (csv)'
-        default: 'feifan,ka_watch'
+        default: 'feifan,ka_watch,src3'
 
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
       - name: Sample vision cache
         run: |
           python3 scripts/vision_audit.py --sample "${{ inputs.sample }}" \
-            --sources "${{ inputs.sources || 'feifan,ka_watch' }}" --work-dir .work | tee audit.md
+            --sources "${{ inputs.sources || 'feifan,ka_watch,src3' }}" --work-dir .work | tee audit.md
       - name: Step summary
         if: always()
         run: cat audit.md >> "$GITHUB_STEP_SUMMARY"
