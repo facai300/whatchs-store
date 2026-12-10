@@ -13,7 +13,7 @@ from lib.common import cutout  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARDS = 32
-SOURCE_IDS = {'木子': 'muzi', '太子男装': 'taizi', '腰带货源': 'belts'}
+SOURCE_IDS = {'菲梵高端包包': 'feifan', 'KA-腕表': 'ka_watch', '新货源': 'src3'}
 
 
 def clean_one(task):
