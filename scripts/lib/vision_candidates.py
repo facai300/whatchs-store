@@ -137,7 +137,9 @@ def select(work_dir, source, src, vision_cfg_global, tag_sec, section_from_name,
     counts = {}
     for it in items:
         iid = it.get('id')
-        if iid in published:
+        # Bootstrap sources keep revisiting weak-brand items after publish; the
+        # vision cache (prefetched in vision_pass) prevents duplicate API calls.
+        if iid in published and not vcfg['bootstrap']:
             continue
         ok, tids, brand, tier, reason = item_candidate(
             it, tag_meta, src_sec, reg, source, src, vcfg)
