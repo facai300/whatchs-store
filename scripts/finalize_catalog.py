@@ -52,7 +52,7 @@ SECTION_ORDER = ['clothing', 'sneakers', 'footwear', 'bags', 'watches', 'accesso
 SECTION_NAMES = {'clothing': 'Clothing', 'sneakers': 'Sneakers', 'footwear': 'Footwear',
                  'bags': 'Bags', 'watches': 'Watches', 'accessories': 'Accessories',
                  'belts': 'Belts'}
-SOURCE_IDS = {'菲梵高端包包': 'feifan', 'KA-腕表': 'ka_watch', '新货源': 'src3'}
+SOURCE_IDS = {'菲梵高端包包': 'feifan', 'KA-腕表': 'ka_watch', '一贝珠宝': 'src3'}
 try:
     STORE = json.load(open(os.path.join(ROOT, 'data', 'store.json'), encoding='utf-8'))
 except Exception:  # noqa: BLE001
