@@ -1,9 +1,9 @@
 """Pick the items that need a vision judgment.
 
-Only items that have never been published are considered, so the existing
-catalog is never re-processed. Within those, vision runs when the
-deterministic rules cannot place the item (no section, unknown women's type),
-when the item sits in a catch-all leaf, or when its brand is still empty.
+For the new storefront the first publish has no "published ids" baseline yet.
+Sources with ``vision.bootstrap`` opt into judging every new item on the first
+run instead of skipping vision, so brand/category recognition works from day
+one. Later runs only look at newly fetched items.
 """
 import hashlib
 import json
@@ -22,13 +22,18 @@ def _hd(url):
     return re.sub(r'!320x320r|!\d+x\d+r', '!1080x1080r', url or '')
 
 
-def load_published(source):
-    """Ids of the live catalog, or None before it has ever been recorded.
+def vision_cfg(src):
+    cfg = src.get('vision') or {}
+    return {
+        'mode': cfg.get('mode') or 'fallback',
+        'bootstrap': bool(cfg.get('bootstrap')),
+        'acceptBrand': float(cfg.get('acceptBrand') or 0.8),
+        'reviewFloor': float(cfg.get('reviewFloor') or 0.5),
+    }
 
-    None means the pipeline has not published with this feature yet, so no
-    item may be treated as "new" — otherwise the whole catalog would be
-    re-judged on the first run.
-    """
+
+def load_published(source):
+    """Ids of the live catalog, or None before it has ever been recorded."""
     try:
         key = PUBLISHED_KEY.format(source=source)
         if r2.r2_enabled() and r2.exists(key):
@@ -76,36 +81,38 @@ def is_jeans(tag_meta, tids, title):
     return bool(JEANS_RE.search(title or ''))
 
 
-def item_candidate(it, tag_meta, src_sec, reg, sid, src):
-    """Return (is_candidate, tids, brand, reason) for one raw item.
-
-    Vision is only asked for what the rules could not settle: a missing
-    category, or a missing brand. Jeans are exempt from the brand rule.
-    """
+def item_candidate(it, tag_meta, src_sec, reg, sid, src, vcfg=None):
+    """Return (is_candidate, tids, brand, tier, reason) for one raw item."""
+    vcfg = vcfg or vision_cfg(src)
+    if vcfg['mode'] == 'off':
+        return False, [], '', 0, ''
     iid = it.get('id')
     title = it.get('title') or ''
     imgs = it.get('imgs') or []
     if not iid or not imgs or is_non_product(title):
-        return False, [], '', ''
+        return False, [], '', 0, ''
     tids = it.get('tagIds') or ([it['tagId']] if it.get('tagId') else [])
-    brand = ''
+    brand, tier = '', 0
     for tid in tids:
         tname = (tag_meta.get(tid) or {}).get('tagName') or ''
         hit = reg.match_tag(tname) or {}
         if hit.get('brand'):
-            brand = hit['brand']
+            brand, tier = hit['brand'], 100
             break
     if not brand:
         ev = brand_evidence(title, source=sid,
                             section=src.get('targetSection') or 'clothing') or {}
         if ev.get('tier', 0) >= 65:
-            brand = ev.get('brand', '')
+            brand, tier = ev.get('brand', ''), int(ev.get('tier') or 0)
     placed = any(tid in src_sec for tid in tids)
     if not placed:
-        return True, tids, brand, 'unplaced'
+        return True, tids, brand, tier, 'unplaced'
     if not brand and not is_jeans(tag_meta, tids, title):
-        return True, tids, brand, 'no_brand'
-    return False, tids, brand, ''
+        return True, tids, brand, tier, 'no_brand'
+    # A weak title match (body alias) is worth a second opinion from the image model.
+    if brand and tier < 90 and not is_jeans(tag_meta, tids, title):
+        return True, tids, brand, tier, 'low_brand'
+    return False, tids, brand, tier, ''
 
 
 def shard_of(iid, shards):
@@ -113,15 +120,18 @@ def shard_of(iid, shards):
     return h % max(1, shards)
 
 
-def select(work_dir, source, src, vision_cfg, tag_sec, section_from_name, shard=None):
+def select(work_dir, source, src, vision_cfg_global, tag_sec, section_from_name, shard=None):
     """Candidates for one source, optionally restricted to one shard."""
     items, tags = load_raw(source, work_dir)
     tag_meta = {t['tagId']: t for t in tags} if tags else {}
     src_sec = build_sec_map(tag_meta, tag_sec, src, section_from_name)
+    vcfg = vision_cfg(src)
     published = load_published(source)
     if published is None:
-        return [], {'no_published_baseline': 1}
-    shards = int(vision_cfg.get('shards') or 4)
+        if not vcfg['bootstrap']:
+            return [], {'no_published_baseline': 1}
+        published = set()
+    shards = int(vision_cfg_global.get('shards') or 4)
     reg = load_registry()
     out = []
     counts = {}
@@ -129,13 +139,14 @@ def select(work_dir, source, src, vision_cfg, tag_sec, section_from_name, shard=
         iid = it.get('id')
         if iid in published:
             continue
-        ok, tids, brand, reason = item_candidate(
-            it, tag_meta, src_sec, reg, source, src)
+        ok, tids, brand, tier, reason = item_candidate(
+            it, tag_meta, src_sec, reg, source, src, vcfg)
         if not ok:
             continue
         counts[reason] = counts.get(reason, 0) + 1
         if shard is not None and shard_of(iid, shards) != shard:
             continue
         out.append({'id': iid, 'title': it.get('title') or '',
-                    'image': _hd((it.get('imgs') or [''])[0]), 'reason': reason})
+                    'image': _hd((it.get('imgs') or [''])[0]), 'reason': reason,
+                    'brand': brand, 'tier': tier})
     return out, counts
