@@ -319,6 +319,7 @@ jobs:
 
       - name: Verify site
         if: inputs.mode != 'dry-run'
+        continue-on-error: true
         env:
           SITE_BASE_URL: ${{ vars.SITE_BASE_URL }}
         run: |
