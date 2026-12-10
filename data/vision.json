@@ -10,8 +10,8 @@
   "minTypeConfidence": 0.7,
   "minBrandConfidence": 0.8,
   "cachePrefix": "vision/v1",
-  "promptVersion": "v1",
+  "promptVersion": "v2",
   "shards": 4,
-  "maxPerShard": 600,
+  "maxPerShard": 800,
   "deadlineSeconds": 1500
 }
