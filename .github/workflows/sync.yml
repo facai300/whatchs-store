@@ -9,7 +9,7 @@ on:
         description: 'preview | production | dry-run'
         default: 'dry-run'
       sources:
-        description: 'all | feifan,ka_watch,src3,src3'
+        description: 'all | feifan,ka_watch,src3'
         default: 'all'
       allow_partial:
         description: 'deploy mixed fresh + last-good data'
@@ -31,12 +31,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
-  B2_REGION: ${{ secrets.B2_REGION }}
-  B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
-  B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
-  B2_BUCKET: ${{ secrets.B2_BUCKET }}
-  B2_PUBLIC_BASE: ${{ secrets.B2_PUBLIC_BASE }}
+  LOCAL_ARTIFACTS: '1'
+  VISION_CACHE_DIR: .work/vision-cache
   SZWEGO_PROXY: ${{ secrets.SZWEGO_PROXY }}
   SZWEGO_PROXY_KEY: ${{ secrets.SZWEGO_PROXY_KEY }}
   ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
@@ -53,7 +49,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m pip install --no-cache-dir requests boto3
+      - run: python3 -m pip install --no-cache-dir requests
       - id: meta
         run: echo "run_id=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - id: check
@@ -92,28 +88,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m pip install --no-cache-dir requests boto3
+      - run: python3 -m pip install --no-cache-dir requests
       - name: Fetch ${{ matrix.source }}
         if: inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('feifan,ka_watch,src3', matrix.source)))
         env:
           GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
           python3 scripts/sync_fetch.py --source "${{ matrix.source }}" \
-            --run-id "$GITHUB_RUN_ID" --resume --upload \
+            --run-id "$GITHUB_RUN_ID" --resume \
             --simulate-failure "${{ inputs.simulate_failure }}" || echo "fetch_exit=$?"
       - uses: actions/upload-artifact@v4
         if: always() && inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('feifan,ka_watch,src3', matrix.source)))
         with:
-          name: fetch-${{ matrix.source }}
+          name: raw-${{ matrix.source }}
           include-hidden-files: true
-          path: .work/fetch-${{ matrix.source }}.json
+          path: .work/raw
           if-no-files-found: warn
 
   vision:
     needs: [preflight, fetch]
     if: always() && needs.preflight.outputs.storage_ok == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -124,7 +120,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m pip install --no-cache-dir requests boto3
+      - run: python3 -m pip install --no-cache-dir requests
+      - uses: actions/download-artifact@v4
+        with:
+          path: .work
+          pattern: raw-*
+          merge-multiple: true
+      - uses: actions/cache@v4
+        with:
+          path: .work/vision-cache
+          key: vision-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: |
+            vision-${{ matrix.shard }}-
       - name: Vision shard ${{ matrix.shard }}
         env:
           INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch,src3' }}
@@ -132,6 +139,13 @@ jobs:
           SRC="$INPUT_SOURCES"; [ "$SRC" = "all" ] && SRC="feifan,ka_watch,src3"
           python3 scripts/vision_pass.py --sources "$SRC" \
             --shard "${{ matrix.shard }}/4" --work-dir .work || echo "vision_exit=$?"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vision-cache-${{ matrix.shard }}
+          include-hidden-files: true
+          path: .work/vision-cache
+          if-no-files-found: warn
 
   plan:
     needs: [preflight, fetch, vision]
@@ -143,11 +157,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m pip install --no-cache-dir requests boto3 pillow
+      - run: python3 -m pip install --no-cache-dir requests pillow
       - uses: actions/download-artifact@v4
         with:
           path: .work
-          pattern: fetch-*
+          pattern: raw-*
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: .work/vision-cache
+          pattern: vision-cache-*
           merge-multiple: true
       - name: Plan catalog
         env:
@@ -156,14 +176,24 @@ jobs:
         run: |
           SRC="$INPUT_SOURCES"; [ "$SRC" = "all" ] && SRC="feifan,ka_watch,src3"
           python3 scripts/sync_plan.py --run-id "$GITHUB_RUN_ID" \
-            --sources "$SRC" --work-dir .work --upload
-          python3 scripts/r2_capacity.py --warn-gb 6 --hard-gb 8 || true
+            --sources "$SRC" --work-dir .work
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: plan
           include-hidden-files: true
-          path: .work/plan-summary.json
+          path: |
+            .work/plan/plan.json
+            .work/plan-summary.json
+            .work/plan/vision-review.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clean-jobs
+          include-hidden-files: true
+          path: .work/clean-jobs
+          if-no-files-found: warn
 
   clean:
     needs: [preflight, plan]
@@ -181,27 +211,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m pip install --no-cache-dir requests "rembg==2.0.88" "onnxruntime==1.32.0" pillow boto3
+      - run: python3 -m pip install --no-cache-dir requests "rembg==2.0.88" "onnxruntime==1.32.0" pillow
+      - uses: actions/download-artifact@v4
+        with:
+          name: clean-jobs
+          path: .work/clean-jobs
       - name: Clean shard ${{ matrix.shard }}
-        env:
-          GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
           python3 scripts/clean_covers_shard.py --shard "${{ matrix.shard }}" \
-            --plan-prefix "builds/$GITHUB_RUN_ID" \
-            --work-dir .work --workers 2 --upload --max-gb 8
+            --work-dir .work --workers 2 --local-out .work/covers
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: clean-${{ matrix.shard }}
+          name: covers-${{ matrix.shard }}
           include-hidden-files: true
-          path: .work/clean-*.json
+          path: .work/covers
           if-no-files-found: warn
 
   finalize:
-    needs: [preflight, fetch, plan, clean]
+    needs: [preflight, plan, clean]
     if: always() && needs.preflight.outputs.storage_ok == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -211,12 +242,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          python3 -m pip install --no-cache-dir requests boto3
+          python3 -m pip install --no-cache-dir requests
           npm install --no-audit --no-fund
       - uses: actions/download-artifact@v4
         with:
+          name: plan
           path: .work
-          pattern: plan
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: .work/covers
+          pattern: covers-*
           merge-multiple: true
 
       - name: Decide mode
@@ -226,7 +262,6 @@ jobs:
           INPUT_SOURCES: ${{ inputs.sources || 'all' }}
           SKIP_FETCH: ${{ inputs.skip_fetch && 'true' || 'false' }}
         run: |
-          ls -R .work | head -30 || true
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import glob, json, os
           try:
@@ -245,23 +280,12 @@ jobs:
               requested = {x.strip() for x in req.split(',') if x.strip()}
           stale = [] if os.environ.get('SKIP_FETCH') == 'true' else [x for x in requested if src.get(x, {}).get('status') != 'fresh']
           critical = [x for x in ('feifan',) if x in stale]
-          prev = 0
-          try:
-              import sys as _s
-              _s.path.insert(0, 'scripts')
-              from lib import r2
-              if r2.exists('releases/latest.json'):
-                  prev = int(r2.get_json_gz('releases/latest.json').get('totalItems') or 0)
-          except Exception as e:
-              import sys as _sys
-              print('could not read last release size: %s' % e, file=_sys.stderr)
           planned = int(s.get('items') or 0)
-          shrink = bool(prev) and planned < prev * 0.85
-          degraded = ((bool(critical) or shrink or planned == 0) and os.environ.get('ALLOW_PARTIAL') != 'true')
+          degraded = ((bool(critical) or planned == 0) and os.environ.get('ALLOW_PARTIAL') != 'true')
           print('degraded=' + ('true' if degraded else 'false'))
           print('partial=' + ('true' if stale else 'false'))
-          print('previous=%d planned=%d shrink=%s' % (prev, planned, shrink))
-          print('reason=' + (','.join(stale) if stale else ('shrink' if shrink else ('empty' if planned == 0 else ''))))
+          print('planned=%d' % planned)
+          print('reason=' + (','.join(stale) if stale else ('empty' if planned == 0 else '')))
           PY
 
       - name: Finalize catalog
@@ -269,32 +293,20 @@ jobs:
         env:
           GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
-          python3 scripts/finalize_catalog.py \
-            --plan-prefix "builds/$GITHUB_RUN_ID" \
-            --build-id "$GITHUB_RUN_ID" \
-            --asset-base "$B2_PUBLIC_BASE" --work-dir .work
+          python3 scripts/finalize_catalog.py --local-assets \
+            --build-id "$GITHUB_RUN_ID" --work-dir .work
 
       - name: Gates
         if: steps.decide.outputs.degraded != 'true'
         run: |
           python3 scripts/check_registry.py --check
           python3 scripts/validate_catalog.py
-          python3 scripts/brand_report.py --check --check-site --json-out .work/brand-report.json || echo "::warning::brand coverage gate failed (non-blocking on launch)"
-          python3 scripts/brand_report.py --eval-placement3 data/placement3/placement.json --check || echo "::warning::placement eval failed (legacy eval set)" 
-
-      - name: Restore last good release
-        if: steps.decide.outputs.degraded == 'true'
-        run: python3 scripts/release.py --restore || echo "no last-good release"
+          python3 scripts/brand_report.py --check --check-site --json-out .work/brand-report.json || echo "::warning::brand coverage gate failed (non-blocking)"
+          python3 scripts/brand_report.py --eval-placement3 data/placement3/placement.json --check || echo "::warning::placement eval failed (legacy eval set)"
 
       - name: Clean working files
         if: steps.decide.outputs.degraded != 'true'
-        run: python3 scripts/finalize_catalog.py --clean-working
-
-      - name: Save release
-        if: steps.decide.outputs.degraded != 'true'
-        env:
-          GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
-        run: python3 scripts/release.py --save --build-id "$GITHUB_RUN_ID"
+        run: python3 scripts/finalize_catalog.py --clean-working --local-assets
 
       - name: Build site
         run: |
@@ -325,8 +337,7 @@ jobs:
           FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
         run: |
           sudo apt-get update && sudo apt-get install -y lftp
-          cp deploy/htaccess dist/.htaccess
-          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; set xfer:parallel 1; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; mirror -R --delete --parallel=1 --exclude-glob catalog/manifest.json --exclude-glob index.html ./dist/ '$FTP_REMOTE_DIR/';"
+          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; set xfer:parallel 2; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; mirror -R --delete --parallel=2 --exclude-glob catalog/manifest.json --exclude-glob index.html ./dist/ '$FTP_REMOTE_DIR/';"
           lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/manifest.json; put -O '$FTP_REMOTE_DIR' dist/index.html;"
 
       - name: Verify site
@@ -340,7 +351,7 @@ jobs:
       - name: Fail degraded run
         if: steps.decide.outputs.degraded == 'true' || steps.decide.outputs.partial == 'true'
         run: |
-          echo "::error::source not fresh (${{ steps.decide.outputs.reason }}); deployed last good data"
+          echo "::error::source not fresh (${{ steps.decide.outputs.reason }}); nothing deployed"
           exit 1
 
   alert:
@@ -354,4 +365,4 @@ jobs:
           echo "### Catalog sync failed" >> "$GITHUB_STEP_SUMMARY"
           echo "- run: ${{ github.run_id }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- check fetch artifacts and preflight.json" >> "$GITHUB_STEP_SUMMARY"
-          echo "- usual causes: szwego cookie expiry, B2 CORS/region, FTP login" >> "$GITHUB_STEP_SUMMARY"
+          echo "- usual causes: szwego cookie expiry, FTP login" >> "$GITHUB_STEP_SUMMARY"
