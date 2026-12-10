@@ -51,6 +51,9 @@ def main():
             continue
         items, counts = vision_candidates.select(
             args.work_dir, sid, src, cfg, tag_sec, sync_plan.section_from_name, shard=idx)
+        cached = glm.prefetch([it['image'] for it in items]) if items else {}
+        items = [it for it in items if it['image'] not in cached]
+        counts['cached'] = len(cached)
         items = items[:limit]
         print(f'  {sid}: shard {args.shard} candidates={len(items)} pool={counts}', flush=True)
         if not items or args.dry_run:
