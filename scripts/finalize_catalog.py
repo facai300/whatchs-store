@@ -345,16 +345,16 @@ def write_i18n(items, leaf_members, args, r2_enabled, reg):
                     pack[it['id']] = t
             if pack:
                 leaf_count += 1
-                r2.put_json_gz(f'{prefix}/titles/{lang}/{leaf_id}.json.gz', pack)
-        r2.put_json_gz(f'{prefix}/feed/{lang}.json.gz',
-                       [lite_t(x, idx) for x in recent[:args.feed_size]])
-        r2.put_json_gz(f'{prefix}/search-boot/{lang}.json.gz',
-                       [lite_t(x, idx) for x in recent[:args.search_boot]])
+                r2.put_json_plain(f'{prefix}/titles/{lang}/{leaf_id}.json.gz', pack)
+        r2.put_json_plain(f'{prefix}/feed/{lang}.json.gz',
+                          [lite_t(x, idx) for x in recent[:args.feed_size]])
+        r2.put_json_plain(f'{prefix}/search-boot/{lang}.json.gz',
+                          [lite_t(x, idx) for x in recent[:args.search_boot]])
         buckets = defaultdict(list)
         for it in items:
             buckets[fvn(it['id']) % SEARCH_SHARDS].append(lite_t(it, idx))
         for n in range(SEARCH_SHARDS):
-            r2.put_json_gz(f'{prefix}/search/{lang}/{n:02x}.json.gz', buckets.get(n, []))
+            r2.put_json_plain(f'{prefix}/search/{lang}/{n:02x}.json.gz', buckets.get(n, []))
         print(f'I18N {lang} translated={len(idx)} leaves={leaf_count}', flush=True)
 
 
@@ -369,9 +369,9 @@ def write_shards(items, build_id, asset_base, r2_enabled, work_dir):
     if r2_enabled:
         from lib import r2
         for n in range(SHARD_COUNT):
-            r2.put_json_gz(f'{prefix}/products/{n:02x}.json.gz', buckets.get(n, []))
+            r2.put_json_plain(f'{prefix}/products/{n:02x}.json.gz', buckets.get(n, []))
         for n in range(SEARCH_SHARDS):
-            r2.put_json_gz(f'{prefix}/search/{n:02x}.json.gz', search.get(n, []))
+            r2.put_json_plain(f'{prefix}/search/{n:02x}.json.gz', search.get(n, []))
     else:
         base = os.path.join(work_dir, 'r2', prefix)
         os.makedirs(os.path.join(base, 'products'), exist_ok=True)
