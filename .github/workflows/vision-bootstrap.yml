@@ -1,0 +1,43 @@
+name: vision-bootstrap
+
+on:
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'comma list (feifan,ka_watch,src3)'
+        default: 'feifan,ka_watch,src3'
+      max:
+        description: 'max uncached items per shard'
+        default: '800'
+
+permissions:
+  contents: read
+
+env:
+  B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+  B2_REGION: ${{ secrets.B2_REGION }}
+  B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+  B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+  B2_BUCKET: ${{ secrets.B2_BUCKET }}
+  B2_PUBLIC_BASE: ${{ secrets.B2_PUBLIC_BASE }}
+  ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+
+jobs:
+  vision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --no-cache-dir requests boto3
+      - name: Vision shard ${{ matrix.shard }}
+        run: |
+          python3 scripts/vision_pass.py --sources "${{ inputs.sources || 'feifan,ka_watch,src3' }}" \
+            --shard "${{ matrix.shard }}/4" --max "${{ inputs.max || '800' }}" --work-dir .work
