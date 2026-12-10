@@ -18,9 +18,10 @@ async function b2auth(env) {
   const r = await fetch(B2_AUTH_URL, { headers: { Authorization: `Basic ${basic}` } });
   if (!r.ok) throw new Error(`b2 auth ${r.status}`);
   const j = await r.json();
+  const storage = (j.apiInfo && j.apiInfo.storageApi) || {};
   b2authCache = {
     token: j.authorizationToken,
-    downloadUrl: j.downloadUrl,
+    downloadUrl: storage.downloadUrl || j.downloadUrl,
     exp: Date.now() + 20 * 3600 * 1000,
   };
   return b2authCache;
@@ -40,7 +41,10 @@ async function fetchB2(env, key) {
   return r;
 }
 
-async function serveAsset(request, env, ctx) {
+async function serveAssetInner(request, env, ctx) {
+  if (!env.B2_KEY_ID || !env.B2_APP_KEY) {
+    return new Response('B2 credentials missing', { status: 500 });
+  }
   const u = new URL(request.url);
   const key = decodeURIComponent(u.pathname.replace(/^\/assets\//, ''));
   if (!ASSET_PREFIXES.some((p) => key.startsWith(p))) {
@@ -66,6 +70,14 @@ async function serveAsset(request, env, ctx) {
   const out = new Response(body, { status: 200, headers });
   if (request.method !== 'HEAD') ctx.waitUntil(cache.put(cacheKey, out.clone()));
   return out;
+}
+
+async function serveAsset(request, env, ctx) {
+  try {
+    return await serveAssetInner(request, env, ctx);
+  } catch (e) {
+    return new Response('asset proxy error: ' + String(e), { status: 502 });
+  }
 }
 
 async function szwego(request, env) {
