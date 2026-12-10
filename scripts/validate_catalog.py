@@ -8,7 +8,7 @@ from collections import Counter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, 'public')
 CAT = os.path.join(PUBLIC, 'catalog')
-CAP = int(os.environ.get('CATALOG_LEAF_CAP', '5000'))
+CAP = int(os.environ.get('CATALOG_LEAF_CAP', '15000'))
 
 
 def main():
