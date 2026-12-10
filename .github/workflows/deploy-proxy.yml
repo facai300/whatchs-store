@@ -33,8 +33,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SZWEGO_COOKIE: ${{ secrets.SZWEGO_COOKIE }}
           PROXY_KEY: ${{ secrets.SZWEGO_PROXY_KEY }}
-          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
-          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_WORKER_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_WORKER_APP_KEY }}
         run: |
           cd proxy
           if [ -n "$SZWEGO_COOKIE" ]; then printf '%s' "$SZWEGO_COOKIE" | npx wrangler secret put SZWEGO_COOKIE; fi
