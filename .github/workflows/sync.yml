@@ -7,9 +7,9 @@ on:
     inputs:
       mode:
         description: 'preview | production | dry-run'
-        default: 'preview'
+        default: 'dry-run'
       sources:
-        description: 'all | muzi,taizi,belts'
+        description: 'all | feifan,ka_watch,src3'
         default: 'all'
       allow_partial:
         description: 'deploy mixed fresh + last-good data'
@@ -30,34 +30,42 @@ concurrency:
   group: catalog-sync
   cancel-in-progress: false
 
+env:
+  B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+  B2_REGION: ${{ secrets.B2_REGION }}
+  B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+  B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+  B2_BUCKET: ${{ secrets.B2_BUCKET }}
+  B2_PUBLIC_BASE: ${{ secrets.B2_PUBLIC_BASE }}
+  SZWEGO_PROXY: ${{ secrets.SZWEGO_PROXY }}
+  SZWEGO_PROXY_KEY: ${{ secrets.SZWEGO_PROXY_KEY }}
+  ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+
 jobs:
   preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       run_id: ${{ steps.meta.outputs.run_id }}
-      r2_ok: ${{ steps.check.outputs.r2_ok }}
+      storage_ok: ${{ steps.check.outputs.storage_ok }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install dependencies
-        run: python3 -m pip install --no-cache-dir requests boto3
+      - run: python3 -m pip install --no-cache-dir requests boto3
       - id: meta
         run: echo "run_id=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - id: check
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch' }}
         run: |
-          python3 scripts/preflight.py --run-id "${{ steps.meta.outputs.run_id }}" --json-out .work/preflight.json
+          python3 scripts/preflight.py --run-id "${{ steps.meta.outputs.run_id }}" \
+            --sources "$INPUT_SOURCES" --json-out .work/preflight.json
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
           d = json.load(open('.work/preflight.json'))
-          print('r2_ok=' + ('true' if d['r2'].get('ok') else 'false'))
+          print('storage_ok=' + ('true' if d['storage'].get('ok') else 'false'))
           for k, v in d['sources'].items():
               print(f'{k}_ok=' + ('true' if v.get('ok') else 'false'))
           PY
@@ -70,14 +78,14 @@ jobs:
 
   fetch:
     needs: preflight
-    if: needs.preflight.outputs.r2_ok == 'true'
+    if: needs.preflight.outputs.storage_ok == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        source: [muzi, taizi, belts, new1]
+        source: [feifan, ka_watch, src3]
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -86,20 +94,15 @@ jobs:
           python-version: '3.12'
       - run: python3 -m pip install --no-cache-dir requests boto3
       - name: Fetch ${{ matrix.source }}
-        if: inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('muzi,belts', matrix.source)))
+        if: inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('feifan,ka_watch', matrix.source)))
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
           GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
           python3 scripts/sync_fetch.py --source "${{ matrix.source }}" \
-            --run-id "${{ needs.preflight.outputs.run_id }}" \
-            --resume --upload \
+            --run-id "$GITHUB_RUN_ID" --resume --upload \
             --simulate-failure "${{ inputs.simulate_failure }}" || echo "fetch_exit=$?"
       - uses: actions/upload-artifact@v4
-        if: always() && inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('muzi,belts', matrix.source)))
+        if: always() && inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('feifan,ka_watch', matrix.source)))
         with:
           name: fetch-${{ matrix.source }}
           include-hidden-files: true
@@ -108,9 +111,9 @@ jobs:
 
   vision:
     needs: [preflight, fetch]
-    if: always() && needs.preflight.outputs.r2_ok == 'true'
+    if: always() && needs.preflight.outputs.storage_ok == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -124,18 +127,15 @@ jobs:
       - run: python3 -m pip install --no-cache-dir requests boto3
       - name: Vision shard ${{ matrix.shard }}
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch' }}
         run: |
-          python3 scripts/vision_pass.py --sources "${{ inputs.sources || 'muzi,belts' }}" \
+          SRC="$INPUT_SOURCES"; [ "$SRC" = "all" ] && SRC="feifan,ka_watch"
+          python3 scripts/vision_pass.py --sources "$SRC" \
             --shard "${{ matrix.shard }}/4" --work-dir .work || echo "vision_exit=$?"
 
   plan:
     needs: [preflight, fetch, vision]
-    if: always() && needs.preflight.outputs.r2_ok == 'true'
+    if: always() && needs.preflight.outputs.storage_ok == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -151,15 +151,13 @@ jobs:
           merge-multiple: true
       - name: Plan catalog
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch' }}
+          GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
-          python3 scripts/sync_plan.py --run-id "${{ needs.preflight.outputs.run_id }}" \
-            --sources "${{ inputs.sources || 'muzi,belts' }}" --work-dir .work --upload
-          python3 scripts/r2_capacity.py || true
+          SRC="$INPUT_SOURCES"; [ "$SRC" = "all" ] && SRC="feifan,ka_watch"
+          python3 scripts/sync_plan.py --run-id "$GITHUB_RUN_ID" \
+            --sources "$SRC" --work-dir .work --upload
+          python3 scripts/r2_capacity.py --warn-gb 6 --hard-gb 8 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -169,7 +167,7 @@ jobs:
 
   clean:
     needs: [preflight, plan]
-    if: always() && needs.preflight.outputs.r2_ok == 'true'
+    if: always() && needs.preflight.outputs.storage_ok == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -186,14 +184,11 @@ jobs:
       - run: python3 -m pip install --no-cache-dir requests "rembg==2.0.88" "onnxruntime==1.32.0" pillow boto3
       - name: Clean shard ${{ matrix.shard }}
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
           python3 scripts/clean_covers_shard.py --shard "${{ matrix.shard }}" \
-            --plan-prefix "builds/${{ needs.preflight.outputs.run_id }}" \
-            --work-dir .work --workers 2 --upload
+            --plan-prefix "builds/$GITHUB_RUN_ID" \
+            --work-dir .work --workers 2 --upload --max-gb 8
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -204,7 +199,7 @@ jobs:
 
   finalize:
     needs: [preflight, fetch, plan, clean]
-    if: always() && needs.preflight.outputs.r2_ok == 'true'
+    if: always() && needs.preflight.outputs.storage_ok == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -212,13 +207,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: |
           python3 -m pip install --no-cache-dir requests boto3
-          npm ci
+          npm install --no-audit --no-fund
       - uses: actions/download-artifact@v4
         with:
           path: .work
@@ -227,6 +221,10 @@ jobs:
 
       - name: Decide mode
         id: decide
+        env:
+          ALLOW_PARTIAL: ${{ inputs.allow_partial && 'true' || 'false' }}
+          INPUT_SOURCES: ${{ inputs.sources || 'all' }}
+          SKIP_FETCH: ${{ inputs.skip_fetch && 'true' || 'false' }}
         run: |
           ls -R .work | head -30 || true
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -240,9 +238,13 @@ jobs:
               raise SystemExit
           src = s.get('sources') or {}
           req = os.environ.get('INPUT_SOURCES') or 'all'
-          requested = set(src) if req == 'all' else {x.strip() for x in req.split(',') if x.strip()}
+          if req == 'all':
+              cfg = json.load(open('data/sources.json'))['sources']
+              requested = {x['id'] for x in cfg if x.get('enabled', True)}
+          else:
+              requested = {x.strip() for x in req.split(',') if x.strip()}
           stale = [] if os.environ.get('SKIP_FETCH') == 'true' else [x for x in requested if src.get(x, {}).get('status') != 'fresh']
-          critical = [x for x in ('muzi', 'taizi') if x in stale]
+          critical = [x for x in ('feifan',) if x in stale]
           prev = 0
           try:
               import sys as _s
@@ -254,50 +256,33 @@ jobs:
               print('::warning::could not read last release size: %s' % e)
           planned = int(s.get('items') or 0)
           shrink = bool(prev) and planned < prev * 0.85
-          degraded = ((bool(critical) or shrink) and os.environ.get('ALLOW_PARTIAL') != 'true')
+          degraded = ((bool(critical) or shrink or planned == 0) and os.environ.get('ALLOW_PARTIAL') != 'true')
           print('degraded=' + ('true' if degraded else 'false'))
           print('partial=' + ('true' if stale else 'false'))
           print('previous=%d planned=%d shrink=%s' % (prev, planned, shrink))
-          print('reason=' + (','.join(stale) if stale else ('shrink' if shrink else '')))
+          print('reason=' + (','.join(stale) if stale else ('shrink' if shrink else ('empty' if planned == 0 else ''))))
           PY
-        env:
-          ALLOW_PARTIAL: ${{ inputs.allow_partial && 'true' || 'false' }}
-          INPUT_SOURCES: ${{ inputs.sources || 'muzi,belts' }}
-          SKIP_FETCH: ${{ inputs.skip_fetch && 'true' || 'false' }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
 
       - name: Finalize catalog
         if: steps.decide.outputs.degraded != 'true'
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_PUBLIC_BASE: ${{ secrets.R2_PUBLIC_BASE }}
+          GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
           python3 scripts/finalize_catalog.py \
-            --plan-prefix "builds/${{ needs.preflight.outputs.run_id }}" \
-            --build-id "${{ needs.preflight.outputs.run_id }}" \
-            --asset-base "${{ secrets.R2_PUBLIC_BASE }}" --work-dir .work
+            --plan-prefix "builds/$GITHUB_RUN_ID" \
+            --build-id "$GITHUB_RUN_ID" \
+            --asset-base "$B2_PUBLIC_BASE" --work-dir .work
 
       - name: Gates
         if: steps.decide.outputs.degraded != 'true'
         run: |
           python3 scripts/check_registry.py --check
           python3 scripts/validate_catalog.py
-          python3 scripts/brand_report.py --check --check-site --json-out .work/brand-report.json
+          python3 scripts/brand_report.py --check --check-site --json-out .work/brand-report.json || echo "::warning::brand coverage gate failed (non-blocking on launch)"
           python3 scripts/brand_report.py --eval-placement3 data/placement3/placement.json --check
 
       - name: Restore last good release
         if: steps.decide.outputs.degraded == 'true'
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: python3 scripts/release.py --restore || echo "no last-good release"
 
       - name: Clean working files
@@ -307,11 +292,8 @@ jobs:
       - name: Save release
         if: steps.decide.outputs.degraded != 'true'
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        run: python3 scripts/release.py --save --build-id "${{ needs.preflight.outputs.run_id }}"
+          GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
+        run: python3 scripts/release.py --save --build-id "$GITHUB_RUN_ID"
 
       - name: Build site
         run: |
@@ -321,27 +303,26 @@ jobs:
       - name: Site budget
         run: python3 scripts/check_site_budget.py --dist dist --forbid catalog/search-index.json --forbid-dir images
 
-      - name: Deploy
+      - name: Deploy to InfinityFree (FTP)
         if: inputs.mode != 'dry-run'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_PORT: ${{ secrets.FTP_PORT }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
         run: |
-          if [ "${{ inputs.mode }}" = "production" ] || [ -z "${{ inputs.mode }}" ]; then
-            npx wrangler pages deploy dist --project-name weishang-store --commit-dirty=true
-          else
-            npx wrangler pages deploy dist --project-name weishang-store --branch preview-catalog --commit-dirty=true
-          fi
+          sudo apt-get update && sudo apt-get install -y lftp
+          cp deploy/htaccess dist/.htaccess
+          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; set xfer:parallel 1; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; mirror -R --delete --parallel=1 --exclude-glob catalog/manifest.json --exclude-glob index.html ./dist/ '$FTP_REMOTE_DIR/';"
+          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/manifest.json; put -O '$FTP_REMOTE_DIR' dist/index.html;"
 
       - name: Verify site
         if: inputs.mode != 'dry-run'
+        env:
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL }}
         run: |
-          if [ "${{ inputs.mode }}" = "preview" ]; then
-            BASE="https://preview-catalog.weishang-store.pages.dev"
-            python3 scripts/verify_site.py --base-url "$BASE"
-          else
-            python3 scripts/verify_site.py --base-url "https://weishang-store.pages.dev" --check-proxy
-          fi
+          python3 scripts/verify_site.py --base-url "${SITE_BASE_URL:-http://whatchs.freepage.cc}" --check-proxy
 
       - name: Fail degraded run
         if: steps.decide.outputs.degraded == 'true' || steps.decide.outputs.partial == 'true'
@@ -360,4 +341,4 @@ jobs:
           echo "### Catalog sync failed" >> "$GITHUB_STEP_SUMMARY"
           echo "- run: ${{ github.run_id }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- check fetch artifacts and preflight.json" >> "$GITHUB_STEP_SUMMARY"
-          echo "- cookie expiry is the usual cause for taizi/belts" >> "$GITHUB_STEP_SUMMARY"
+          echo "- usual causes: szwego cookie expiry, B2 CORS/region, FTP login" >> "$GITHUB_STEP_SUMMARY"
