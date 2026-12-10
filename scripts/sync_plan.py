@@ -331,10 +331,10 @@ def main():
                                vision_candidates.is_jeans(tag_meta, p['tids'], p['title'])):
                     continue
                 need.append(p)
-            cache = glm_mod.prefetch([p['imgs'][0] for p in need]) if need else {}
+            plan_cache = glm_mod.load_plan_cache() if need else {}
             for p in need:
-                r = cache.get(p['imgs'][0]) or glm_mod.cached(p['imgs'][0])
-                if r:
+                r = plan_cache.get(p['iid'])
+                if r and (not r.get('image') or r.get('image') == p['imgs'][0]):
                     vis[p['iid']] = r
                 else:
                     vision_pending += 1
