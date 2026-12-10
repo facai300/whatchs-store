@@ -1,0 +1,44 @@
+name: deploy-proxy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install wrangler
+        run: cd proxy && npm install --no-audit --no-fund
+      - name: Deploy Worker
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cd proxy
+          npx wrangler deploy | tee /tmp/deploy.log
+          URL=$(grep -oE 'https://[a-zA-Z0-9._-]+\.workers\.dev' /tmp/deploy.log | head -1)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+      - name: Set Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SZWEGO_COOKIE: ${{ secrets.SZWEGO_COOKIE }}
+          PROXY_KEY: ${{ secrets.SZWEGO_PROXY_KEY }}
+        run: |
+          cd proxy
+          if [ -n "$SZWEGO_COOKIE" ]; then printf '%s' "$SZWEGO_COOKIE" | npx wrangler secret put SZWEGO_COOKIE; fi
+          if [ -n "$PROXY_KEY" ]; then printf '%s' "$PROXY_KEY" | npx wrangler secret put PROXY_KEY; fi
+      - name: Summary
+        run: |
+          echo "### szwego proxy deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- URL: ${{ steps.deploy.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- add it as the SZWEGO_PROXY repo secret" >> "$GITHUB_STEP_SUMMARY"
