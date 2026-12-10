@@ -13,5 +13,6 @@
   "promptVersion": "v2",
   "shards": 4,
   "maxPerShard": 800,
-  "deadlineSeconds": 1500
+  "deadlineSeconds": 1500,
+  "planCachePrefix": "vision/plan-cache"
 }
