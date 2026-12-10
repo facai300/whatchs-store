@@ -52,7 +52,11 @@ SECTION_ORDER = ['clothing', 'sneakers', 'footwear', 'bags', 'watches', 'accesso
 SECTION_NAMES = {'clothing': 'Clothing', 'sneakers': 'Sneakers', 'footwear': 'Footwear',
                  'bags': 'Bags', 'watches': 'Watches', 'accessories': 'Accessories',
                  'belts': 'Belts'}
-SOURCE_IDS = {'木子': 'muzi', '太子男装': 'taizi', '腰带货源': 'belts'}
+SOURCE_IDS = {'菲梵高端包包': 'feifan', 'KA-腕表': 'ka_watch', '新货源': 'src3'}
+try:
+    STORE = json.load(open(os.path.join(ROOT, 'data', 'store.json'), encoding='utf-8'))
+except Exception:  # noqa: BLE001
+    STORE = {}
 
 
 def fvn(s):
@@ -103,7 +107,8 @@ def main():
     ap.add_argument('--work-dir', default=os.path.join(ROOT, '.work'))
     ap.add_argument('--out', default=os.path.join(ROOT, 'public', 'catalog'))
     ap.add_argument('--build-id', default=os.environ.get('GITHUB_RUN_ID', 'local'))
-    ap.add_argument('--asset-base', default=os.environ.get('R2_PUBLIC_BASE', '').rstrip('/'))
+    ap.add_argument('--asset-base', default=(os.environ.get('B2_PUBLIC_BASE')
+                                             or os.environ.get('R2_PUBLIC_BASE') or '').rstrip('/'))
     ap.add_argument('--feed-size', type=int, default=200)
     ap.add_argument('--search-boot', type=int, default=10000)
     ap.add_argument('--min-brand-items', type=int, default=20)
@@ -134,7 +139,7 @@ def main():
         json.dump(plan, open(plan_path, 'w', encoding='utf-8'), ensure_ascii=False)
     else:
         raise SystemExit(f'no plan at {plan_path}')
-    r2_enabled = bool(os.environ.get('R2_BUCKET'))
+    r2_enabled = bool(os.environ.get('B2_BUCKET') or os.environ.get('R2_BUCKET'))
     cmap = load_clean_map(args.work_dir, r2_enabled)
 
     items = []
@@ -195,10 +200,14 @@ def main():
 
     total = len(by_id)
     sources = Counter(it.get('source') or 'unknown' for it in by_id.values())
+    store = STORE or {}
     manifest = {
         'schema': 2, 'buildId': args.build_id, 'assetBase': args.asset_base,
-        'store': {'name': '木子', 'subtitle': 'Footwear · Clothing · Bags · Watches · Accessories',
-                  'contact': {'whatsapp': '', 'wechat': '', 'note': '请配置 WhatsApp/微信'},
+        'store': {'name': store.get('name') or 'Whatchs',
+                  'subtitle': store.get('subtitle') or 'Bags · Watches · Accessories',
+                  'contact': store.get('contact') or {'whatsapp': '', 'wechat': '',
+                                                      'note': '请配置 WhatsApp/微信'},
+                  'sourceNote': store.get('sourceNote') or '',
                   'totalItems': total},
         'sections': sections,
         'sources': [{'name': k, 'count': v} for k, v in sources.most_common()],
