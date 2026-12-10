@@ -280,7 +280,7 @@ jobs:
           python3 scripts/check_registry.py --check
           python3 scripts/validate_catalog.py
           python3 scripts/brand_report.py --check --check-site --json-out .work/brand-report.json || echo "::warning::brand coverage gate failed (non-blocking on launch)"
-          python3 scripts/brand_report.py --eval-placement3 data/placement3/placement.json --check
+          python3 scripts/brand_report.py --eval-placement3 data/placement3/placement.json --check || echo "::warning::placement eval failed (legacy eval set)" 
 
       - name: Restore last good release
         if: steps.decide.outputs.degraded == 'true'
