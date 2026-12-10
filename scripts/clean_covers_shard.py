@@ -112,9 +112,9 @@ def main():
         existing.update(done)
         r2.put_json_gz(key, existing)
     elif args.local_out:
-        mp = os.path.join(args.local_out, 'clean-map')
-        os.makedirs(mp, exist_ok=True)
-        with open(os.path.join(mp, f'shard-{args.shard:02d}.json'), 'w', encoding='utf-8') as f:
+        map_dir = os.path.join(args.local_out, 'clean-map')
+        os.makedirs(map_dir, exist_ok=True)
+        with open(os.path.join(map_dir, f'shard-{args.shard:02d}.json'), 'w', encoding='utf-8') as f:
             json.dump(done, f, ensure_ascii=False)
 
     for f in failures[:3]:
