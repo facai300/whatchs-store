@@ -24,7 +24,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--sample', type=int, default=60)
     ap.add_argument('--work-dir', default=os.path.join(ROOT, '.work'))
-    ap.add_argument('--sources', default='muzi')
+    ap.add_argument('--sources', default='feifan,ka_watch')
     ap.add_argument('--seed', type=int, default=7)
     args = ap.parse_args()
 
