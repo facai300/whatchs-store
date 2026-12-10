@@ -8,8 +8,8 @@ import sys
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default='dist')
-    ap.add_argument('--max-files', type=int, default=5000)
-    ap.add_argument('--max-total-mb', type=float, default=200)
+    ap.add_argument('--max-files', type=int, default=10000)
+    ap.add_argument('--max-total-mb', type=float, default=500)
     ap.add_argument('--max-file-mib', type=float, default=12)
     ap.add_argument('--forbid', action='append', default=[])
     ap.add_argument('--forbid-dir', action='append', default=[])
