@@ -185,7 +185,7 @@ def main():
     src_cfg = {s['id']: s for s in json.load(open(SOURCES, encoding='utf-8'))['sources']}
     wanted = ([x for x, cfg in src_cfg.items() if cfg.get('enabled', True)]
               if args.sources == 'all' else [x for x in args.sources.split(',') if x])
-    r2_enabled = bool(os.environ.get('R2_BUCKET'))
+    r2_enabled = bool(os.environ.get('B2_BUCKET') or os.environ.get('R2_BUCKET'))
     tag_sec = tag_sections()
     sections_cfg = json.load(open(os.path.join(ROOT, 'data', 'sections.json'), encoding='utf-8'))
     sec_names = sections_cfg['sections']
@@ -204,6 +204,7 @@ def main():
     vision_brand = 0
     vision_rescued = 0
     vision_pending_total = 0
+    review = []
 
     for sid in wanted:
         src = src_cfg[sid]
@@ -220,8 +221,11 @@ def main():
                 src_sec[tid] = secid
         published_ids = vision_candidates.load_published(sid) if vision_on else set()
         if vision_on and published_ids is None:
-            print(f'  vision {sid}: no published baseline yet; recording this run instead',
-                  flush=True)
+            if (src.get('vision') or {}).get('bootstrap'):
+                print(f'  vision {sid}: bootstrap mode, judging all new items', flush=True)
+            else:
+                print(f'  vision {sid}: no published baseline yet; recording this run instead',
+                      flush=True)
         if src.get('dedupe_images'):
             raw = dedupe_images(raw, dropped)
             source_status[sid]['count'] = len(raw)
@@ -254,14 +258,16 @@ def main():
                     if hit.get('brand'):
                         brand, rule = hit['brand'], hit.get('rule', '')
                         break
+                brand_tier = 100 if brand else 0
                 if not brand:
                     ev = brand_evidence(title, source=sid,
                                         section=src.get('targetSection') or 'clothing') or {}
                     if ev.get('tier', 0) >= 65:
                         brand, rule = ev['brand'], ev.get('rule', '')
+                        brand_tier = int(ev.get('tier') or 0)
                 pending_tags.append({'iid': iid, 'title': title, 'imgs': imgs,
                                      'ts': it.get('ts') or 0, 'tids': tids,
-                                     'brand': brand, 'rule': rule})
+                                     'brand': brand, 'rule': rule, 'tier': brand_tier})
                 continue
             elif (src.get('targetSection') or 'clothing') == 'belts':
                 if not is_belt_product(title):
@@ -308,7 +314,10 @@ def main():
         # cache here. Never-published items only; the live catalog is untouched.
         vis = {}
         vision_pending = 0
-        if pending_tags and vision_on and published_ids is not None:
+        vcfg = src.get('vision') or {}
+        if pending_tags and vision_on and (published_ids is not None or vcfg.get('bootstrap')):
+            if published_ids is None:
+                published_ids = set()
             need = []
             for p in pending_tags:
                 if p['iid'] in published_ids:
@@ -336,11 +345,29 @@ def main():
                 conf = 0.0
             vtype = v.get('type') if conf >= vision_cfg.get('minTypeConfidence', 0.7) else ''
             vsec = v.get('section') if conf >= vision_cfg.get('minTypeConfidence', 0.7) else ''
-            if (not brand) and v.get('brand') and conf >= vision_cfg.get('minBrandConfidence', 0.8):
+            accept = float(vcfg.get('acceptBrand') or vision_cfg.get('minBrandConfidence', 0.8))
+            review_floor = float(vcfg.get('reviewFloor') or 0.5)
+            if v.get('brand') and conf >= accept:
                 canon = reg.canonical(v['brand'])
-                if canon and reg.status(canon) == 'active':
+                if canon and reg.status(canon) == 'active' and (not brand or p.get('tier', 0) < 90):
                     brand, rule = canon, 'glm'
                     vision_brand += 1
+            if v and not brand and conf >= review_floor:
+                review.append({'id': iid, 'source': sid, 'title': title, 'image': imgs[0],
+                               'titleBrand': p.get('brand', ''), 'titleTier': p.get('tier', 0),
+                               'visionBrand': v.get('brand') or '',
+                               'visionSection': v.get('section') or '',
+                               'visionType': v.get('type') or '',
+                               'confidence': conf, 'reason': 'low_confidence_brand'})
+            elif v and brand and p.get('tier', 0) < 90 and conf >= review_floor:
+                canon = reg.canonical(v.get('brand') or '')
+                if canon and canon != brand:
+                    review.append({'id': iid, 'source': sid, 'title': title, 'image': imgs[0],
+                                   'titleBrand': brand, 'titleTier': p.get('tier', 0),
+                                   'visionBrand': canon,
+                                   'visionSection': v.get('section') or '',
+                                   'visionType': v.get('type') or '',
+                                   'confidence': conf, 'reason': 'brand_conflict'})
             if not brand and src.get('defaultBrand'):
                 brand, rule = src['defaultBrand'], 'source_default'
             seen_leaf = set()
@@ -351,6 +378,8 @@ def main():
             if src.get('leafBy') == 'brand':
                 leaf_name = brand or 'Other'
                 secid = src.get('targetSection') or 'bags'
+                if vsec in sec_names and conf >= vision_cfg.get('minTypeConfidence', 0.7) and vsec != secid:
+                    secid = vsec
                 members = [(f'{secid}-{slug(leaf_name)}', leaf_name, secid)]
             else:
                 for tid in p['tids']:
@@ -435,6 +464,16 @@ def main():
         leaves.pop(lid, None)
     if tiny:
         print(f'  vision leaves dropped (<50): {len(tiny)}', flush=True)
+
+    if review:
+        out_dir = os.path.join(args.work_dir, 'plan')
+        os.makedirs(out_dir, exist_ok=True)
+        with open(os.path.join(out_dir, 'vision-review.json'), 'w', encoding='utf-8') as f:
+            json.dump(review, f, ensure_ascii=False)
+        if args.upload and r2_enabled:
+            from lib import r2
+            r2.put_json_gz('vision/review/latest.json.gz', review)
+        print(f'  vision review queued: {len(review)}', flush=True)
 
     name_to_id = {cfg['name']: sid for sid, cfg in src_cfg.items()}
     title_sources = {sid for sid, cfg in src_cfg.items() if cfg.get('dedupe_title')}
@@ -529,7 +568,8 @@ def main():
         'needClean': len(todo), 'cleanMaped': len(todo) != len(plan['items']),
         'vision': {'enabled': vision_on, 'moved': vision_moved,
                    'brandFilled': vision_brand, 'rescued': vision_rescued,
-                   'pending': vision_pending_total, **glm_mod.stats()},
+                   'pending': vision_pending_total, 'reviewQueued': len(review),
+                   **glm_mod.stats()},
         'degraded': any(v['status'] != 'fresh' for v in source_status.values()),
     }
     with open(os.path.join(args.work_dir, 'plan-summary.json'), 'w', encoding='utf-8') as f:
