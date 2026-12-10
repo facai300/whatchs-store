@@ -102,7 +102,7 @@ jobs:
         with:
           name: raw-${{ matrix.source }}
           include-hidden-files: true
-          path: .work/raw
+          path: .work
           if-no-files-found: warn
 
   vision:
