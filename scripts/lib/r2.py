@@ -43,7 +43,8 @@ def exists(key):
         client().head_object(Bucket=bucket(), Key=key)
         return True
     except ClientError as e:
-        if e.response.get('Error', {}).get('Code') in ('404', 'NoSuchKey', 'NotFound'):
+        if e.response.get('Error', {}).get('Code') in ('404', 'NoSuchKey', 'NotFound',
+                                                       '403', 'Forbidden', 'AccessDenied'):
             return False
         raise
 
