@@ -5,6 +5,7 @@ const ALBUMS = new Set([
   'A202003150301527980028438',
   '_dsBtGvmLUZl6goQZ-BD8ax8SZBRsXUpadgF1Wkg',
   '_d7ItGj3tORqVqW_IcVFbQ5QFr04BLx5pkQ9AkPQ',
+  '_dottGiM5--OowIUl5p7a0ekRJs6Ng5650xSKQ8Q',
 ]);
 const ASSET_PREFIXES = ['covers/', 'catalog/v/', 'meta/probes/'];
 const SZWEGO_BASE = 'https://www.szwego.com';
