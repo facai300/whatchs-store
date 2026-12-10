@@ -7,7 +7,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib.sources import get_source, proxy_url  # noqa: E402
+from lib.sources import get_source, load_sources, proxy_url  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = 'Mozilla/5.0 (compatible; whatchs-store-preflight)'
@@ -82,7 +82,9 @@ def main():
     args = ap.parse_args()
 
     out = {'runId': args.run_id, 'sources': {}, 'storage': check_storage(args.run_id)}
-    for sid in [x.strip() for x in args.sources.split(',') if x.strip()]:
+    sids = ([s['id'] for s in load_sources() if s.get('enabled', True)]
+            if args.sources == 'all' else [x.strip() for x in args.sources.split(',') if x.strip()])
+    for sid in sids:
         src = get_source(sid)
         try:
             out['sources'][sid] = check_muzi(src) if src['mode'] == 'public' else check_proxy(src)
