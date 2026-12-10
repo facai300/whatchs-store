@@ -255,12 +255,19 @@ def fetch_proxy(src, args, state):
             gid = it.get('goods_id')
             if gid and gid not in seen:
                 seen.add(gid)
-                items[gid] = {
+                rec = {
                     'id': gid,
                     'title': (it.get('title') or '').replace('\n', ' ').strip(),
                     'imgs': it.get('imgs') or it.get('imgsSrc') or [],
                     'ts': it.get('time_stamp') or it.get('update_time') or 0,
                 }
+                raw_tags = it.get('tags') or []
+                tag_ids = [t.get('tagId') for t in raw_tags
+                           if isinstance(t, dict) and t.get('tagId') is not None]
+                if tag_ids:
+                    rec['tagId'] = tag_ids[0]
+                    rec['tagIds'] = tag_ids
+                items[gid] = rec
                 fresh += 1
         pages += 1
         pg = res.get('pagination') or {}
