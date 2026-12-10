@@ -1,10 +1,18 @@
-"""Tiny R2 (S3) helper shared by the unattended pipeline."""
+"""S3-compatible object storage helper (Backblaze B2, Cloudflare R2 fallback)."""
 import gzip
 import io
 import json
 import os
 
 _client = None
+
+
+def _env(*names, default=None):
+    for n in names:
+        v = os.environ.get(n)
+        if v:
+            return v
+    return default
 
 
 def client():
@@ -14,17 +22,19 @@ def client():
         from botocore.config import Config
         _client = boto3.client(
             's3',
-            endpoint_url=os.environ['R2_ENDPOINT'],
-            aws_access_key_id=os.environ['R2_ACCESS_KEY_ID'],
-            aws_secret_access_key=os.environ['R2_SECRET_ACCESS_KEY'],
-            region_name='auto',
-            config=Config(retries={'max_attempts': 3, 'mode': 'standard'}),
+            endpoint_url=_env('B2_ENDPOINT', 'R2_ENDPOINT'),
+            aws_access_key_id=_env('B2_KEY_ID', 'R2_ACCESS_KEY_ID'),
+            aws_secret_access_key=_env('B2_APP_KEY', 'R2_SECRET_ACCESS_KEY'),
+            # Backblaze B2 needs the bucket region (e.g. us-west-004); R2 used "auto".
+            region_name=_env('B2_REGION', 'R2_REGION', default='us-west-004'),
+            config=Config(retries={'max_attempts': 3, 'mode': 'standard'},
+                          signature_version='s3v4'),
         )
     return _client
 
 
 def bucket():
-    return os.environ['R2_BUCKET']
+    return _env('B2_BUCKET', 'R2_BUCKET')
 
 
 def exists(key):
@@ -102,4 +112,4 @@ def read_json(path):
 
 
 def r2_enabled():
-    return bool(os.environ.get('R2_ENDPOINT') and os.environ.get('R2_ACCESS_KEY_ID'))
+    return bool(_env('B2_ENDPOINT', 'R2_ENDPOINT') and _env('B2_KEY_ID', 'R2_ACCESS_KEY_ID'))
