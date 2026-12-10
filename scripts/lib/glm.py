@@ -261,6 +261,7 @@ def classify_many(items, workers=None, limit=None):
     workers = workers or int(cfg.get('concurrency') or 5)
     out = {}
     budget = limit if limit is not None else int(cfg.get('maxPerShard') or 1500)
+    start_calls = _stats['calls']
 
     counter = {'n': 0}
 
@@ -273,7 +274,7 @@ def classify_many(items, workers=None, limit=None):
             counter['n'] += 1
             n = counter['n']
         time.sleep((n % max(1, workers)) * 0.15)  # smooth the burst
-        if _stats['calls'] >= budget:
+        if _stats['calls'] - start_calls >= budget:
             return key, None
         if deadline and time.time() - started > deadline:
             return key, None
