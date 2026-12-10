@@ -253,7 +253,8 @@ jobs:
               if r2.exists('releases/latest.json'):
                   prev = int(r2.get_json_gz('releases/latest.json').get('totalItems') or 0)
           except Exception as e:
-              print('::warning::could not read last release size: %s' % e)
+              import sys as _sys
+              print('could not read last release size: %s' % e, file=_sys.stderr)
           planned = int(s.get('items') or 0)
           shrink = bool(prev) and planned < prev * 0.85
           degraded = ((bool(critical) or shrink or planned == 0) and os.environ.get('ALLOW_PARTIAL') != 'true')
