@@ -10,13 +10,22 @@ on:
         default: 'en'
       sources:
         description: 'source ids (csv)'
-        default: 'muzi'
+        default: 'feifan,ka_watch'
       deadline:
         description: 'seconds per language job'
-        default: '18000'
+        default: '12000'
 
 permissions:
   contents: read
+
+env:
+  B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+  B2_REGION: ${{ secrets.B2_REGION }}
+  B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+  B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+  B2_BUCKET: ${{ secrets.B2_BUCKET }}
+  B2_PUBLIC_BASE: ${{ secrets.B2_PUBLIC_BASE }}
+  ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
 
 jobs:
   translate:
@@ -46,13 +55,7 @@ jobs:
         run: python3 -m pip install --no-cache-dir requests boto3
       - name: Translate titles to ${{ matrix.lang }}
         if: steps.pick.outputs.go == '1'
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
         run: |
           python3 scripts/translate_titles.py --lang "${{ matrix.lang }}" \
-            --sources "${{ inputs.sources || 'muzi' }}" --deadline "${{ inputs.deadline || '12000' }}" \
-            --work-dir .work || echo "translate_exit=$?"
+            --sources "${{ inputs.sources || 'feifan,ka_watch' }}" \
+            --deadline "${{ inputs.deadline || '12000' }}" --work-dir .work || echo "translate_exit=$?"
