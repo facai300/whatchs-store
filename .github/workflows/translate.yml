@@ -10,7 +10,7 @@ on:
         default: 'en'
       sources:
         description: 'source ids (csv)'
-        default: 'feifan,ka_watch'
+        default: 'feifan,ka_watch,src3'
       deadline:
         description: 'seconds per language job'
         default: '12000'
@@ -57,5 +57,5 @@ jobs:
         if: steps.pick.outputs.go == '1'
         run: |
           python3 scripts/translate_titles.py --lang "${{ matrix.lang }}" \
-            --sources "${{ inputs.sources || 'feifan,ka_watch' }}" \
+            --sources "${{ inputs.sources || 'feifan,ka_watch,src3' }}" \
             --deadline "${{ inputs.deadline || '12000' }}" --work-dir .work || echo "translate_exit=$?"
