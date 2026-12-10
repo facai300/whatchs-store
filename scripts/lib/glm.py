@@ -254,6 +254,35 @@ def cached(image_url):
     return _cache_get(image_url)
 
 
+def plan_cache_prefix():
+    return config().get('planCachePrefix', 'vision/plan-cache')
+
+
+def load_plan_cache(shard=None):
+    """One small JSON per shard instead of thousands of per-image GETs."""
+    from . import r2
+    if not r2.r2_enabled():
+        return {}
+    out = {}
+    shards = int(config().get('shards') or 4)
+    idxs = [shard] if shard is not None else list(range(shards))
+    for i in idxs:
+        key = f'{plan_cache_prefix()}/shard-{i:02d}.json.gz'
+        try:
+            if r2.exists(key):
+                out.update(r2.get_json_gz(key) or {})
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+def save_plan_cache(shard, data):
+    from . import r2
+    if not r2.r2_enabled():
+        return
+    r2.put_json_gz(f'{plan_cache_prefix()}/shard-{shard:02d}.json.gz', data)
+
+
 def classify_many(items, workers=None, limit=None):
     """items: iterable of (key, image_url, title). Returns {key: result|None}."""
     from concurrent.futures import ThreadPoolExecutor
