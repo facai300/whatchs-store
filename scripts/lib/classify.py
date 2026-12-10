@@ -31,7 +31,8 @@ TYPE_LEAF = {key: name for key, name, _ in CLOTHING_TYPES}
 BELT_RE = re.compile(r'皮带|腰带|BELT|带扣|双G|双C|V扣', re.I)
 NON_PRODUCT_RE = re.compile(
     r'发货实拍|出货实拍|发货视频|出货视频|视频|物流|快递单|单号|打包视频|仓库实拍|'
-    r'下单图|组合图|二维码|加微信|招代理',
+    r'下单图|组合图|二维码|加微信|招代理|主销|厂家直发|合作请|终身售后|'
+    r'支持退换|扫码|关注公众号|一件代发|批发',
     re.I)
 COLLAGE_RE = re.compile(r'组合图|下单图|集合图|当季爆款色|^2色|^3色|^2\.5$|^4\.0|^3\.5|^2\.5')
 
