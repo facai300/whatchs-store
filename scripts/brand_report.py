@@ -19,7 +19,7 @@ from brand_inventory import phrases  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_FLOORS = {'feifan': 0.90, 'ka_watch': 0.50}
-SOURCE_IDS = {'菲梵高端包包': 'feifan', 'KA-腕表': 'ka_watch', '新货源': 'src3'}
+SOURCE_IDS = {'菲梵高端包包': 'feifan', 'KA-腕表': 'ka_watch', '一贝珠宝': 'src3'}
 
 
 def load_items(catalog):
