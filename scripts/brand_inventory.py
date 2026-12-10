@@ -20,9 +20,9 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.brands import load_registry, normalize, head_window  # noqa: E402
+from lib.sources import proxy_url  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROXY = 'https://weishang-store.pages.dev/szw2-x7k2m9'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36'
 TYPE_HINTS = re.compile(
     r'短裤|女装|夹克|卫衣|短袖|衬衫|POLO|西裤|休闲裤|毛衣|童装|冲锋衣|手链|墨镜|羽绒|耳钉|帽子|戒指|项链|套装|'
@@ -74,8 +74,8 @@ def phrases(text):
 def fetch_titles(album, want, pages_cap=400):
     titles, ts = [], ''
     for _ in range(pages_cap):
-        q = urllib.parse.urlencode({'album': album, 'op': 'items', 'ts': ts})
-        req = urllib.request.Request(f'{PROXY}?{q}', headers={'User-Agent': UA})
+        req = urllib.request.Request(proxy_url(album, 'items', ts=ts),
+                                     headers={'User-Agent': UA})
         with urllib.request.urlopen(req, timeout=60) as r:
             j = json.load(r)
         items = (j.get('result') or {}).get('items') or []
@@ -89,6 +89,53 @@ def fetch_titles(album, want, pages_cap=400):
     return titles[:want]
 
 
+def apply_safe_aliases():
+    """Merge curated, low-risk aliases (watch model words, etc.) into the registry."""
+    map_path = os.path.join(ROOT, 'data', 'brand_aliases.json')
+    reg_path = os.path.join(ROOT, 'data', 'brands.json')
+    if not os.path.exists(map_path):
+        print('APPLY-SAFE no alias map at', map_path)
+        return
+    mapping = (json.load(open(map_path, encoding='utf-8')) or {}).get('aliases') or {}
+    data = json.load(open(reg_path, encoding='utf-8'))
+    brands = data.get('brands') or {}
+    generic = {x.lower() for x in (data.get('generic') or [])}
+    ambiguous = {k.upper() for k in (data.get('ambiguous') or {})}
+    aliases = {k.lower(): v for k, v in (data.get('aliases') or {}).items()}
+    added = []
+    for alias, brand in mapping.items():
+        low = (alias or '').strip().lower()
+        if not low or brand not in brands:
+            continue
+        if low in generic or alias.upper() in ambiguous:
+            continue
+        if low in aliases and aliases[low] != brand:
+            continue
+        meta = brands[brand]
+        cur = [a.lower() for a in (meta.get('aliases') or [])]
+        if low in cur:
+            continue
+        meta.setdefault('aliases', []).append(alias)
+        aliases[low] = brand
+        added.append((alias, brand))
+    if added:
+        top = dict(data.get('aliases') or {})
+        for alias, brand in added:
+            top[alias] = brand
+        for name, meta in brands.items():
+            top.setdefault(name.lower(), name)
+            for a in meta.get('aliases') or []:
+                top[a.lower()] = name
+        data['aliases'] = dict(sorted(top.items()))
+        with open(reg_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write('\n')
+        load_registry(path=reg_path)
+    print(f'APPLY-SAFE aliases_added={len(added)}')
+    for a, b in added[:40]:
+        print(f'  {a} -> {b}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--tags', default=os.path.join(ROOT, 'data', 'tag_sections.json'))
@@ -96,9 +143,13 @@ def main():
     ap.add_argument('--fetch-samples', type=int, default=0)
     ap.add_argument('--titles-json', default='')
     ap.add_argument('--min-count', type=int, default=5)
+    ap.add_argument('--apply-safe', action='store_true',
+                    help='merge data/brand_aliases.json into the registry')
     ap.add_argument('--out', default=os.path.join(ROOT, 'data', 'brand_inventory.json'))
     ap.add_argument('--report', default=os.path.join(ROOT, 'data', 'brand_inventory_report.md'))
     args = ap.parse_args()
+    if args.apply_safe:
+        apply_safe_aliases()
 
     reg = load_registry()
     tags = json.load(open(args.tags, encoding='utf-8')) if os.path.exists(args.tags) else []
