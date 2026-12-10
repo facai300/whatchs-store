@@ -2,7 +2,9 @@
 
 Static showcase storefront for three szwego (微商相册) supplier albums. The site shell is
 hosted on InfinityFree (`whatchs.freepage.cc`, `/htdocs`, plain FTP), images and catalog
-shards live in Backblaze B2, and GitHub Actions rewrites/deploys the whole thing weekly.
+shards live in a **private** Backblaze B2 bucket, and a Cloudflare Worker proxies both
+szwego API calls and B2 asset reads (Cloudflare <-> Backblaze egress is free via the
+Bandwidth Alliance). GitHub Actions rewrites/deploys the whole thing weekly.
 
 ## Pipeline
 
@@ -30,9 +32,9 @@ preflight -> fetch (Worker proxy) -> vision bootstrap -> plan -> clean 32 shards
 | `B2_ENDPOINT` | e.g. `https://s3.us-east-005.backblazeb2.com` |
 | `B2_REGION` | `us-east-005` |
 | `B2_KEY_ID` / `B2_APP_KEY` | bucket-scoped application key |
-| `B2_BUCKET` | `whatch` (must be a **public** bucket) |
-| `B2_PUBLIC_BASE` | public URL base, e.g. `https://whatch.s3.us-east-005.backblazeb2.com` |
-| `SZWEGO_PROXY` | deployed Worker URL (`https://szwego-proxy.<sub>.workers.dev`) |
+| `B2_BUCKET` | `whatch` (private bucket) |
+| `B2_PUBLIC_BASE` | Worker asset base, e.g. `https://whatchs-proxy.<sub>.workers.dev/assets` |
+| `SZWEGO_PROXY` | `https://whatchs-proxy.<sub>.workers.dev/szwego` |
 | `SZWEGO_PROXY_KEY` | shared key checked by the Worker |
 | `ZHIPU_API_KEY` | vision + translation |
 | `FTP_HOST` / `FTP_PORT` / `FTP_USER` / `FTP_PASSWORD` / `FTP_REMOTE_DIR` | InfinityFree FTP (`ftpupload.net:21`, `/htdocs`) |
@@ -48,7 +50,10 @@ npm i
 npx wrangler login
 npx wrangler secret put SZWEGO_COOKIE   # paste the logged-in szwego Cookie header
 npx wrangler secret put PROXY_KEY
+npx wrangler secret put B2_KEY_ID
+npx wrangler secret put B2_APP_KEY
 npx wrangler deploy
+# routes: /szwego (szwego API), /assets/<key> (private B2 reads)
 ```
 
 When the szwego cookie expires, fetches fail and the run deploys the last release red.
@@ -56,11 +61,11 @@ Refresh the cookie with `wrangler secret put SZWEGO_COOKIE`.
 
 ## B2 setup
 
-1. Create a bucket (no dots in the name), set **Files in Bucket are: Public**.
-2. Create a bucket-scoped Application Key (Read and Write); record keyID, applicationKey, region.
-3. CORS rule allowing `GET`/`HEAD` from `*` (public read-only assets; JSON shards need CORS,
-   images do not).
+1. Create a **private** bucket (no dots in the name) — no payment method or public bucket needed.
+2. Create a bucket-scoped Application Key (Read and Write); record keyID and applicationKey.
+3. No B2 CORS rules are needed: browsers talk to the Worker (`/assets/*`), which adds CORS.
 4. Set Caps & Alerts (e.g. $1-2/month). Covers for ~15-20k items are roughly 0.4-1.2 GB.
+   Worker free tier: 100k requests/day (assets are edge-cached for immutable keys).
 
 ## Brand automation
 
