@@ -18,8 +18,8 @@ from lib.brands import load_registry, head_window  # noqa: E402
 from brand_inventory import phrases  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_FLOORS = {'muzi': 0.45, 'taizi': 0.55, 'belts': 0.65}
-SOURCE_IDS = {'木子': 'muzi', '太子男装': 'taizi', '腰带货源': 'belts'}
+DEFAULT_FLOORS = {'feifan': 0.90, 'ka_watch': 0.50}
+SOURCE_IDS = {'菲梵高端包包': 'feifan', 'KA-腕表': 'ka_watch', '新货源': 'src3'}
 
 
 def load_items(catalog):
