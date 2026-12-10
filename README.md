@@ -1,59 +1,77 @@
-# weishang-store
+# whatchs-store
 
-Static storefront for 微商相册 (szwego) supplier catalogs, built and deployed entirely by GitHub Actions.
+Static showcase storefront for three szwego (微商相册) supplier albums. The site shell is
+hosted on InfinityFree (`whatchs.freepage.cc`, `/htdocs`, plain FTP), images and catalog
+shards live in Backblaze B2, and GitHub Actions rewrites/deploys the whole thing weekly.
 
-## How it fits together
-
-The production path is `.github/workflows/sync.yml` (weekly, Monday 18:00 UTC, plus manual dispatch):
+## Pipeline
 
 ```
-preflight → fetch (3 sources) → plan → clean covers (32 shards) → finalize → gates → deploy
+preflight -> fetch (Worker proxy) -> vision bootstrap -> plan -> clean 32 shards
+-> finalize/gates -> release -> vite build -> FTP deploy -> verify
 ```
 
-- **fetch** — `scripts/sync_fetch.py` pulls every tag / album page with `errcode` checks and
-  resumable state (`raw/<source>/state.json` + `partial.json.gz` in R2).
-- **plan** — `scripts/sync_plan.py` classifies items with `scripts/lib/brands.py` and
-  `scripts/lib/classify.py`, dedupes, caps every leaf at 5,000 and writes the clean worklist.
-- **clean** — `scripts/clean_covers_shard.py` removes backgrounds (rembg u2net, 480px WebP)
-  and uploads `covers/<source>/<id>.webp`; items already in the clean map are skipped.
-- **finalize** — `scripts/finalize_catalog.py` writes Pages files (manifest, trimmed leaf
-  chunks, feed, boot search, brands) and versioned R2 shards (products, full search).
-- **gates** — `check_registry.py`, `validate_catalog.py`, `brand_report.py`,
-  `check_site_budget.py`; any failure blocks the deploy.
-- **deploy** — `wrangler pages deploy dist --project-name weishang-store`.
-  `verify_site.py` then checks the manifest, an R2 product shard (incl. CORS) and the proxy.
+- **fetch** `scripts/sync_fetch.py` (B2 raw snapshots, resumable).
+- **vision** `scripts/vision_pass.py` + `scripts/lib/glm.py` (GLM-4.6V-Flash, cached in B2).
+  Sources with `vision.bootstrap` are judged on the first run instead of skipping.
+- **plan** `scripts/sync_plan.py` (brand precedence: tag > title >=90 > vision >=0.8 >
+  title 65-89 > defaultBrand). Vision can move mixed items to another section. Low-confidence
+  judgments go to `vision/review/latest.json.gz` and `.work/plan/vision-review.json`.
+- **clean** rembg cutouts to 480px WebP.
+- **finalize** manifest + leaf chunks (host) and versioned product/search shards (B2).
+- **gates** registry, catalog validation, brand report (non-blocking warning for coverage),
+  placement precision, site budget (5000 files / 200 MB).
+- **deploy** `deploy/htaccess` + `dist/` over FTP to `/htdocs`.
 
-Weekly runs are incremental: a source that fails falls back to `raw/latest/<source>`, critical
-sources (木子 / 太子男装) degrade to the previous `releases` snapshot, and the run exits red so the
-failure is visible without publishing empty data.
-
-`build.yml` is the legacy sample pipeline and is manual-only.
-
-## Required repository secrets
+## Secrets
 
 | Secret | Purpose |
 |---|---|
-| `CLOUDFLARE_API_TOKEN` | Cloudflare token with **Pages: Edit** |
-| `CLOUDFLARE_ACCOUNT_ID` | `c4728c7e46c2c2997ca35132024f2bc3` |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 S3 credentials |
-| `R2_ENDPOINT` | `https://<account_id>.r2.cloudflarestorage.com` (no bucket suffix) |
-| `R2_BUCKET` | `weishang-images` |
-| `R2_PUBLIC_BASE` | `https://pub-798372a73741438eb8a552c6ddfb9d04.r2.dev` |
+| `B2_ENDPOINT` | e.g. `https://s3.us-east-005.backblazeb2.com` |
+| `B2_REGION` | `us-east-005` |
+| `B2_KEY_ID` / `B2_APP_KEY` | bucket-scoped application key |
+| `B2_BUCKET` | `whatch` (must be a **public** bucket) |
+| `B2_PUBLIC_BASE` | public URL base, e.g. `https://whatch.s3.us-east-005.backblazeb2.com` |
+| `SZWEGO_PROXY` | deployed Worker URL (`https://szwego-proxy.<sub>.workers.dev`) |
+| `SZWEGO_PROXY_KEY` | shared key checked by the Worker |
+| `ZHIPU_API_KEY` | vision + translation |
+| `FTP_HOST` / `FTP_PORT` / `FTP_USER` / `FTP_PASSWORD` / `FTP_REMOTE_DIR` | InfinityFree FTP (`ftpupload.net:21`, `/htdocs`) |
 
-`SZWEGO_COOKIE` lives on the **Pages project** (used by `functions/szw2-x7k2m9.js`); when it
-expires, taizi / belts fetches fail preflight and the run deploys the last good catalog.
+Variables: `FTP_PROTOCOL=ftp`, `SITE_BASE_URL` (use `http://whatchs.freepage.cc` until
+the cPanel Free SSL certificate is issued, then switch to https).
 
-R2 needs a CORS rule allowing `GET, HEAD` from `https://weishang-store.pages.dev` and
-`https://*.weishang-store.pages.dev` (already configured for `weishang-images`).
+## Worker proxy
 
-## Manual run
+```
+cd proxy
+npm i
+npx wrangler login
+npx wrangler secret put SZWEGO_COOKIE   # paste the logged-in szwego Cookie header
+npx wrangler secret put PROXY_KEY
+npx wrangler deploy
+```
 
-Actions → `sync` → **Run workflow** (`mode=preview|production|dry-run`, `sources=all|muzi,taizi,belts`).
+When the szwego cookie expires, fetches fail and the run deploys the last release red.
+Refresh the cookie with `wrangler secret put SZWEGO_COOKIE`.
 
-## Notes
+## B2 setup
 
-- Pages free plan: 20,000 files per deployment. Leaf chunks stay on Pages; product/search
-  shards and covers live in R2.
-- `public/catalog/search-index.json` is a working file for gates and is deleted before build.
-- Brand rules and aliases live in `data/brands.json`; run
-  `python3 scripts/brand_inventory.py --fetch-samples 200` to see brands that are not registered.
+1. Create a bucket (no dots in the name), set **Files in Bucket are: Public**.
+2. Create a bucket-scoped Application Key (Read and Write); record keyID, applicationKey, region.
+3. CORS rule allowing `GET`/`HEAD` from `*` (public read-only assets; JSON shards need CORS,
+   images do not).
+4. Set Caps & Alerts (e.g. $1-2/month). Covers for ~15-20k items are roughly 0.4-1.2 GB.
+
+## Brand automation
+
+- `python3 scripts/brand_inventory.py --apply-safe` merges `data/brand_aliases.json`
+  (curated watch model words) into the registry.
+- Vision brand judgments with confidence >= `vision.acceptBrand` (0.8) are accepted when the
+  title/tag evidence is weak (< 90). 0.5-0.8 goes to the review queue.
+- `vision-audit.yml` samples cached judgments; target precision >= 90%.
+- Raise the `ka_watch` floor in `scripts/brand_report.py` once bootstrap coverage is measured.
+
+## Local note
+
+No project checkout is kept on the developer machine. All files are written to GitHub via the
+API, built on Actions, and deployed straight to the host/B2.
