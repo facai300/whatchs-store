@@ -251,6 +251,10 @@ def main():
             members = []
             if mode == 'tags':
                 tids = it.get('tagIds') or ([it['tagId']] if it.get('tagId') else [])
+                tnames = [(tag_meta.get(tid) or {}).get('tagName') or '' for tid in tids]
+                if any(re.search(r'制作流程|工艺展示|包装|发货|售后|公告', n) for n in tnames):
+                    dropped['non_product_tag'] += 1
+                    continue
                 brand, rule = '', ''
                 for tid in tids:
                     tname = (tag_meta.get(tid) or {}).get('tagName') or ''
