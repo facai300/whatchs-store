@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Turn a build plan into the Pages catalog plus versioned R2 shards."""
+"""Turn a build plan into a host-served catalog (local assets) or B2 shards."""
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -86,7 +87,15 @@ def full(it):
             'type': it.get('type', ''), 'source': it.get('source', ''), 'ts': it.get('ts', 0)}
 
 
-def load_clean_map(work_dir, r2_enabled):
+def load_clean_map(work_dir, r2_enabled, local_assets=False):
+    if local_assets:
+        out = {}
+        for p in glob.glob(os.path.join(work_dir, 'covers', 'clean-map', '*.json')):
+            try:
+                out.update(json.load(open(p, encoding='utf-8')))
+            except Exception:  # noqa: BLE001
+                pass
+        return out
     if not r2_enabled:
         p = os.path.join(work_dir, 'clean-map.json')
         return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
@@ -114,15 +123,22 @@ def main():
     ap.add_argument('--min-brand-items', type=int, default=20)
     ap.add_argument('--clean-working', action='store_true')
     ap.add_argument('--plan-prefix', default='')
+    ap.add_argument('--local-assets', action='store_true',
+                    help='serve covers and catalog shards from the static host')
     args = ap.parse_args()
+    local_assets = bool(args.local_assets or os.environ.get('CATALOG_LOCAL_ASSETS'))
 
     if args.clean_working:
-        for f in ('search-index.json', 'products'):
+        for f in ('search-index.json',):
             p = os.path.join(args.out, f)
             if os.path.isdir(p):
                 shutil.rmtree(p)
             elif os.path.exists(p):
                 os.remove(p)
+        if not local_assets:
+            p = os.path.join(args.out, 'products')
+            if os.path.isdir(p):
+                shutil.rmtree(p)
         img = os.path.join(ROOT, 'public', 'images')
         if os.path.isdir(img):
             shutil.rmtree(img)
@@ -139,15 +155,24 @@ def main():
         json.dump(plan, open(plan_path, 'w', encoding='utf-8'), ensure_ascii=False)
     else:
         raise SystemExit(f'no plan at {plan_path}')
-    r2_enabled = bool(os.environ.get('B2_BUCKET') or os.environ.get('R2_BUCKET'))
-    cmap = load_clean_map(args.work_dir, r2_enabled)
+    r2_enabled = (not local_assets) and bool(os.environ.get('B2_BUCKET') or os.environ.get('R2_BUCKET'))
+    cmap = load_clean_map(args.work_dir, r2_enabled, local_assets)
+    if local_assets:
+        src_covers = os.path.join(args.work_dir, 'covers', 'covers')
+        if os.path.isdir(src_covers):
+            shutil.copytree(src_covers, os.path.join(ROOT, 'public', 'covers'), dirs_exist_ok=True)
 
     items = []
     for it in plan['items']:
         rec = dict(it)
         sid = SOURCE_IDS.get(it.get('source'), 'other')
         if cmap.get(it['id']) == it.get('srcHash'):
-            rec['cleanImage'] = f"{args.asset_base}/covers/{sid}/{it['id']}.webp" if args.asset_base else ''
+            if local_assets:
+                rec['cleanImage'] = f"/covers/{sid}/{it['id']}.webp"
+            elif args.asset_base:
+                rec['cleanImage'] = f"{args.asset_base}/covers/{sid}/{it['id']}.webp"
+            else:
+                rec['cleanImage'] = ''
         else:
             rec['cleanImage'] = ''
         items.append(rec)
@@ -250,9 +275,10 @@ def main():
     json.dump([full(x) for x in items], open(os.path.join(out, 'search-index.json'), 'w',
                                              encoding='utf-8'), ensure_ascii=False)
 
-    write_shards(items, args.build_id, args.asset_base, r2_enabled, args.work_dir)
-    write_i18n(items, leaf_members, args, r2_enabled, reg)
-    write_published_ids(items, r2_enabled)
+    write_shards(items, args.build_id, args.asset_base, r2_enabled, args.work_dir, local_assets)
+    if not local_assets:
+        write_i18n(items, leaf_members, args, r2_enabled, reg)
+        write_published_ids(items, r2_enabled)
     print(f"FINALIZE items={total} sections={len(sections)} "
           f"leaves={meta['leaves']} brands={len(brand_rows)} build={args.build_id}")
     return 0
@@ -358,7 +384,7 @@ def write_i18n(items, leaf_members, args, r2_enabled, reg):
         print(f'I18N {lang} translated={len(idx)} leaves={leaf_count}', flush=True)
 
 
-def write_shards(items, build_id, asset_base, r2_enabled, work_dir):
+def write_shards(items, build_id, asset_base, r2_enabled, work_dir, local_assets=False):
     buckets = defaultdict(list)
     for it in items:
         buckets[fvn(it['id']) % SHARD_COUNT].append(full(it))
@@ -372,6 +398,16 @@ def write_shards(items, build_id, asset_base, r2_enabled, work_dir):
             r2.put_json_plain(f'{prefix}/products/{n:02x}.json.gz', buckets.get(n, []))
         for n in range(SEARCH_SHARDS):
             r2.put_json_plain(f'{prefix}/search/{n:02x}.json.gz', search.get(n, []))
+    elif local_assets:
+        base = os.path.join(ROOT, 'public', 'catalog')
+        os.makedirs(os.path.join(base, 'products'), exist_ok=True)
+        os.makedirs(os.path.join(base, 'search'), exist_ok=True)
+        for n in range(SHARD_COUNT):
+            with open(os.path.join(base, 'products', f'{n:02x}.json'), 'w', encoding='utf-8') as f:
+                json.dump(buckets.get(n, []), f, ensure_ascii=False, separators=(',', ':'))
+        for n in range(SEARCH_SHARDS):
+            with open(os.path.join(base, 'search', f'{n:02x}.json'), 'w', encoding='utf-8') as f:
+                json.dump(search.get(n, []), f, ensure_ascii=False, separators=(',', ':'))
     else:
         base = os.path.join(work_dir, 'r2', prefix)
         os.makedirs(os.path.join(base, 'products'), exist_ok=True)
