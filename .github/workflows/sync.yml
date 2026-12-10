@@ -304,6 +304,17 @@ jobs:
       - name: Site budget
         run: python3 scripts/check_site_budget.py --dist dist --forbid catalog/search-index.json --forbid-dir images
 
+      - name: Stage htaccess for fallback artifact
+        run: cp deploy/htaccess dist/.htaccess
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          include-hidden-files: true
+          retention-days: 30
+
       - name: Deploy to InfinityFree (FTP)
         if: inputs.mode != 'dry-run'
         env:
