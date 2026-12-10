@@ -78,7 +78,20 @@ def main():
         except Exception as e:  # noqa: BLE001
             warnings.append(f'cover check skipped: {e}')
     else:
-        failures.append('manifest has no assetBase/buildId')
+        try:
+            host = args.base_url.rstrip('/')
+            with get(f'{host}/catalog/products/00.json') as r:
+                rows = json.load(r)
+            print(f'VERIFY local products {r.status} n={len(rows)}')
+            cover = next((x.get('cleanImage') for x in rows if x.get('cleanImage')), '')
+            if cover:
+                with get(f'{host}{cover}') as r:
+                    ctype = r.headers.get('Content-Type') or ''
+                print(f'VERIFY local cover {r.status} {ctype}')
+                if r.status != 200 or 'image' not in ctype:
+                    failures.append('local cover not served as image')
+        except Exception as e:  # noqa: BLE001
+            failures.append(f'local products: {e}')
 
     if args.check_proxy:
         try:
