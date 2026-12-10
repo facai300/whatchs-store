@@ -30,11 +30,14 @@
     "boss": "Boss",
     "bottega": "Bottega Veneta",
     "bottega veneta": "Bottega Veneta",
+    "boucheron": "Boucheron",
     "breitling": "Breitling",
     "brunello": "Brunello Cucinelli",
     "brunello cucinelli": "Brunello Cucinelli",
+    "buccellati": "Buccellati",
     "bulgari": "Bvlgari",
     "burberry": "Burberry",
+    "bv": "Bvlgari",
     "bvlgari": "Bvlgari",
     "calatrava": "Patek Philippe",
     "canada goose": "Canada Goose",
@@ -44,13 +47,19 @@
     "cartier": "Cartier",
     "celine": "Celine",
     "chanel": "Chanel",
+    "chaumet": "Chaumet",
     "chloe": "Chloé",
     "chloé": "Chloé",
+    "chopard": "Chopard",
     "christian louboutin": "Christian Louboutin",
+    "chrome hearts": "Chrome Hearts",
+    "chromehearts": "Chrome Hearts",
     "coach": "Coach",
     "constellation": "Omega",
     "datejust": "Rolex",
     "daytona": "Rolex",
+    "de beers": "De Beers",
+    "debeers": "De Beers",
     "descente": "Descente",
     "deville": "Omega",
     "dg": "Dolce & Gabbana",
@@ -62,13 +71,18 @@
     "ferragamo": "Ferragamo",
     "franck muller": "Franck Muller",
     "franckmuller": "Franck Muller",
+    "fred": "Fred",
     "givenchy": "Givenchy",
     "gmt-master": "Rolex",
     "golden goose": "Golden Goose",
     "goyard": "Goyard",
+    "graff": "Graff",
     "gucci": "Gucci",
+    "harry winston": "Harry Winston",
+    "harrywinston": "Harry Winston",
     "hermes": "Hermes",
     "hermès": "Hermes",
+    "hw": "Harry Winston",
     "hydroconquest": "Longines",
     "ingenieur": "IWC",
     "iwc": "IWC",
@@ -90,6 +104,7 @@
     "lv": "LV",
     "mcm": "MCM",
     "mcqueen": "Alexander McQueen",
+    "messika": "Messika",
     "miumiu": "MiuMiu",
     "monaco": "TAG Heuer",
     "moncler": "Moncler",
@@ -112,14 +127,17 @@
     "paco rabanne": "Paco Rabanne",
     "panerai": "Panerai",
     "parfums de marly": "Parfums de Marly",
+    "pasquale bruni": "Pasquale Bruni",
     "patek": "Patek Philippe",
     "patek philippe": "Patek Philippe",
     "patrimony": "Vacheron Constantin",
     "pdm": "Parfums de Marly",
     "pelagos": "Tudor",
+    "piaget": "Piaget",
     "portofino": "IWC",
     "portugieser": "IWC",
     "prada": "Prada",
+    "qeelin": "Qeelin",
     "radiomir": "Panerai",
     "ralph lauren": "Ralph Lauren",
     "reverso": "Jaeger-LeCoultre",
@@ -141,6 +159,8 @@
     "the north face": "The North Face",
     "the whoo": "The Whoo",
     "thom browne": "Thom Browne",
+    "tiffany": "Tiffany",
+    "tiffany & co": "Tiffany",
     "tnf": "The North Face",
     "tom ford": "Tom Ford",
     "tudor": "Tudor",
@@ -148,7 +168,10 @@
     "vacheron": "Vacheron Constantin",
     "vacheron constantin": "Vacheron Constantin",
     "valentino": "Valentino",
+    "van cleef": "Van Cleef & Arpels",
+    "van cleef & arpels": "Van Cleef & Arpels",
     "vanguard": "Franck Muller",
+    "vca": "Van Cleef & Arpels",
     "versace": "Versace",
     "whoo": "The Whoo",
     "xvessel": "xVessel",
@@ -162,6 +185,8 @@
     "乔丹": "Air Jordan",
     "亚瑟士": "Asics",
     "传承": "Vacheron Constantin",
+    "伯爵": "Piaget",
+    "克罗心": "Chrome Hearts",
     "加拿大鹅": "Canada Goose",
     "劳力士": "Rolex",
     "北面": "The North Face",
@@ -177,19 +202,26 @@
     "天行者": "Rolex",
     "始祖鸟": "Arc'teryx",
     "宝格丽": "Bvlgari",
+    "宝诗龙": "Boucheron",
     "小脏鞋": "Golden Goose",
+    "尚美巴黎": "Chaumet",
     "山度士": "Cartier",
     "工程师": "IWC",
     "巴宝利": "Burberry",
     "巴宝莉": "Burberry",
     "巴尔曼": "Balmain",
     "巴黎世家": "Balenciaga",
+    "布契拉提": "Buccellati",
+    "帕斯夸莱": "Pasquale Bruni",
+    "帕斯夸莱·布鲁尼": "Pasquale Bruni",
     "帕高": "Paco Rabanne",
     "帝舵": "Tudor",
     "康卡斯": "Longines",
+    "戴比尔斯": "De Beers",
     "手雷": "Patek Philippe",
     "探险家": "Rolex",
     "摩纳哥": "TAG Heuer",
+    "斐登": "Fred",
     "新百伦": "New Balance",
     "日志": "Rolex",
     "日志型": "Rolex",
@@ -197,7 +229,10 @@
     "普拉达": "Prada",
     "杰尼亚": "Zegna",
     "柏涛菲诺": "IWC",
+    "格拉夫": "Graff",
     "格林尼治": "Rolex",
+    "梅西卡": "Messika",
+    "梵克雅宝": "Van Cleef & Arpels",
     "椰子": "Yeezy",
     "欧米茄": "Omega",
     "水鬼": "Rolex",
@@ -208,6 +243,7 @@
     "泰格豪雅": "TAG Heuer",
     "浪凡": "Lanvin",
     "浪琴": "Longines",
+    "海瑞温斯顿": "Harry Winston",
     "海马": "Omega",
     "游艇名仕": "Rolex",
     "爱彼": "Audemars Piguet",
@@ -237,8 +273,10 @@
     "范思哲": "Versace",
     "茱莉蔻": "Jurlique",
     "菲拉格慕": "Ferragamo",
+    "萧邦": "Chopard",
     "葆蝶家": "Bottega Veneta",
     "葡萄牙": "IWC",
+    "蒂芙尼": "Tiffany",
     "蒙口": "Moncler",
     "蓝气球": "Cartier",
     "蔻依": "Chloé",
@@ -257,6 +295,7 @@
     "领潜": "Tudor",
     "香奈儿": "Chanel",
     "鹦鹉螺": "Patek Philippe",
+    "麒麟": "Qeelin",
     "麦昆": "Alexander McQueen"
   },
   "brands": {
@@ -1247,7 +1286,8 @@
       "aliases": [
         "bvlgari",
         "bulgari",
-        "宝格丽"
+        "宝格丽",
+        "bv"
       ],
       "codes": [],
       "sections": [
@@ -1788,6 +1828,256 @@
       ],
       "sources": [
         "ka_watch"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Tiffany": {
+      "display": "Tiffany & Co.",
+      "aliases": [
+        "tiffany",
+        "tiffany & co",
+        "蒂芙尼"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Boucheron": {
+      "display": "Boucheron",
+      "aliases": [
+        "boucheron",
+        "宝诗龙"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Piaget": {
+      "display": "Piaget",
+      "aliases": [
+        "piaget",
+        "伯爵"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories",
+        "watches"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Buccellati": {
+      "display": "Buccellati",
+      "aliases": [
+        "buccellati",
+        "布契拉提"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "De Beers": {
+      "display": "De Beers",
+      "aliases": [
+        "de beers",
+        "debeers",
+        "戴比尔斯"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Chrome Hearts": {
+      "display": "Chrome Hearts",
+      "aliases": [
+        "chrome hearts",
+        "chromehearts",
+        "克罗心"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Messika": {
+      "display": "Messika",
+      "aliases": [
+        "messika",
+        "梅西卡"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Chaumet": {
+      "display": "Chaumet",
+      "aliases": [
+        "chaumet",
+        "尚美巴黎"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Chopard": {
+      "display": "Chopard",
+      "aliases": [
+        "chopard",
+        "萧邦"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories",
+        "watches"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Fred": {
+      "display": "Fred",
+      "aliases": [
+        "fred",
+        "斐登"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Graff": {
+      "display": "Graff",
+      "aliases": [
+        "graff",
+        "格拉夫"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Harry Winston": {
+      "display": "Harry Winston",
+      "aliases": [
+        "harry winston",
+        "harrywinston",
+        "hw",
+        "海瑞温斯顿"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Pasquale Bruni": {
+      "display": "Pasquale Bruni",
+      "aliases": [
+        "pasquale bruni",
+        "帕斯夸莱·布鲁尼",
+        "帕斯夸莱"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Qeelin": {
+      "display": "Qeelin",
+      "aliases": [
+        "qeelin",
+        "麒麟"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
+      ],
+      "status": "active",
+      "priority": 50
+    },
+    "Van Cleef & Arpels": {
+      "display": "Van Cleef & Arpels",
+      "aliases": [
+        "van cleef & arpels",
+        "van cleef",
+        "vca",
+        "梵克雅宝"
+      ],
+      "codes": [],
+      "sections": [
+        "accessories"
+      ],
+      "sources": [
+        "src3"
       ],
       "status": "active",
       "priority": 50
