@@ -61,17 +61,9 @@ def cutout(url, dst, max_side=480):
 
 
 def upload_r2(path, key):
-    import boto3
-    s3 = boto3.client(
-        's3', endpoint_url=os.environ['R2_ENDPOINT'],
-        aws_access_key_id=os.environ['R2_ACCESS_KEY_ID'],
-        aws_secret_access_key=os.environ['R2_SECRET_ACCESS_KEY'],
-        region_name='auto',
-    )
-    s3.upload_file(path, os.environ['R2_BUCKET'], key, ExtraArgs={
-        'ContentType': 'image/webp',
-        'CacheControl': 'public,max-age=31536000,immutable',
-    })
+    """Legacy helper: delegate to the shared B2/R2 storage layer."""
+    from lib import r2
+    r2.put_file(path, key, 'image/webp', 'public,max-age=31536000,immutable')
 
 
 def cover_key(source_id, item_id, legacy=False):
