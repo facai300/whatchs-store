@@ -37,14 +37,16 @@
         "reviewFloor": 0.5,
         "bootstrap": true
       },
+      "dedupe": true,
+      "dedupe_images": false,
       "enabled": true,
       "expectedCount": 547,
       "cap": 5000
     },
     {
       "id": "src3",
-      "name": "新货源",
-      "album": "REPLACE_ME",
+      "name": "一贝珠宝",
+      "album": "_dottGiM5--OowIUl5p7a0ekRJs6Ng5650xSKQ8Q",
       "mode": "proxy",
       "classify": "tags",
       "targetSection": "accessories",
@@ -55,8 +57,10 @@
         "reviewFloor": 0.5,
         "bootstrap": true
       },
-      "enabled": false,
-      "expectedCount": 0,
+      "dedupe": true,
+      "dedupe_images": false,
+      "enabled": true,
+      "expectedCount": 930,
       "cap": 5000
     }
   ]
