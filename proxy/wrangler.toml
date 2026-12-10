@@ -1,3 +1,6 @@
-name = "szwego-proxy"
+name = "whatchs-proxy"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+
+[vars]
+B2_BUCKET = "whatch"
