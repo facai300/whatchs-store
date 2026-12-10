@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail the build when dist/ would exceed Cloudflare Pages limits."""
+"""Fail the build when dist/ would exceed the PHP host file/space budget."""
 import argparse
 import os
 import sys
@@ -8,9 +8,9 @@ import sys
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default='dist')
-    ap.add_argument('--max-files', type=int, default=19000)
-    ap.add_argument('--max-total-mb', type=float, default=300)
-    ap.add_argument('--max-file-mib', type=float, default=24)
+    ap.add_argument('--max-files', type=int, default=5000)
+    ap.add_argument('--max-total-mb', type=float, default=200)
+    ap.add_argument('--max-file-mib', type=float, default=12)
     ap.add_argument('--forbid', action='append', default=[])
     ap.add_argument('--forbid-dir', action='append', default=[])
     args = ap.parse_args()
