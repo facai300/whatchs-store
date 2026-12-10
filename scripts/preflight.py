@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Check sources and R2 before a sync run. Always exits 0; writes preflight.json."""
+"""Check sources and object storage before a sync run. Always exits 0."""
 import argparse
 import json
 import os
 import sys
-import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib.sources import get_source, PROXY  # noqa: E402
+from lib.sources import get_source, proxy_url  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-UA = 'Mozilla/5.0 (compatible; weishang-store-preflight)'
+UA = 'Mozilla/5.0 (compatible; whatchs-store-preflight)'
 
 
 def http_json(url, headers=None, timeout=40):
@@ -35,24 +34,42 @@ def check_muzi(src):
 
 
 def check_proxy(src):
-    album = urllib.parse.quote(src['album'])
-    j, status = http_json(f'{PROXY}?album={album}&op=tags')
+    """No-tag albums (feifan/ka) have an empty tags list; probe items instead."""
+    album = src['album']
+    j, status = http_json(proxy_url(album, 'tags'))
     tags = ((j.get('result') or {}).get('allTags')) or []
-    ok = status == 200 and j.get('errcode', 0) in (0, '0', None) and bool(tags)
-    if ok:
-        j2, _ = http_json(f'{PROXY}?album={album}&op=items&ts=-1')
+    code = j.get('errcode', 0)
+    if status == 200 and code in (0, '0', None) and tags:
+        j2, _ = http_json(proxy_url(album, 'items', ts='-1'))
         items = ((j2.get('result') or {}).get('items')) or []
-        ok = j2.get('errcode', 0) in (0, '0', None) and bool(items)
-    return {'ok': ok, 'status': status, 'errcode': j.get('errcode'), 'tags': len(tags)}
+        return {'ok': j2.get('errcode', 0) in (0, '0', None) and bool(items),
+                'status': status, 'errcode': j2.get('errcode'), 'tags': len(tags),
+                'items': len(items), 'hasTag': True}
+    j2, status2 = http_json(proxy_url(album, 'items', ts='-1'))
+    items = ((j2.get('result') or {}).get('items')) or []
+    ok = status2 == 200 and j2.get('errcode', 0) in (0, '0', None) and bool(items)
+    return {'ok': ok, 'status': status2, 'errcode': j2.get('errcode'),
+            'tags': len(tags), 'items': len(items), 'hasTag': False}
 
 
-def check_r2(run_id):
+def check_storage(run_id):
     try:
         from lib import r2
         key = f'meta/probes/{run_id}.json'
         r2.put_json_gz(key, {'runId': run_id})
         ok = r2.exists(key)
-        return {'ok': bool(ok), 'bucket': os.environ.get('R2_BUCKET')}
+        public = os.environ.get('B2_PUBLIC_BASE') or ''
+        public_ok = None
+        if ok and public:
+            try:
+                req = urllib.request.Request(f'{public.rstrip("/")}/{key}',
+                                             headers={'User-Agent': UA})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    public_ok = r.status == 200
+            except Exception:  # noqa: BLE001
+                public_ok = False
+        return {'ok': bool(ok), 'bucket': r2.bucket(),
+                'publicBase': public, 'publicRead': public_ok}
     except Exception as e:  # noqa: BLE001
         return {'ok': False, 'error': str(e)[:200]}
 
@@ -60,11 +77,11 @@ def check_r2(run_id):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--run-id', default=os.environ.get('GITHUB_RUN_ID', 'local'))
-    ap.add_argument('--sources', default='muzi,taizi,belts')
+    ap.add_argument('--sources', default='feifan,ka_watch')
     ap.add_argument('--json-out', default='.work/preflight.json')
     args = ap.parse_args()
 
-    out = {'runId': args.run_id, 'sources': {}, 'r2': check_r2(args.run_id)}
+    out = {'runId': args.run_id, 'sources': {}, 'storage': check_storage(args.run_id)}
     for sid in [x.strip() for x in args.sources.split(',') if x.strip()]:
         src = get_source(sid)
         try:
@@ -75,7 +92,7 @@ def main():
     json.dump(out, open(args.json_out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     for k, v in out['sources'].items():
         print(f"PREFLIGHT {k} ok={v.get('ok')} {v}")
-    print(f"PREFLIGHT r2 ok={out['r2'].get('ok')}")
+    print(f"PREFLIGHT storage ok={out['storage'].get('ok')} publicRead={out['storage'].get('publicRead')}")
     return 0
 
 
