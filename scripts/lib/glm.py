@@ -258,29 +258,43 @@ def plan_cache_prefix():
     return config().get('planCachePrefix', 'vision/plan-cache')
 
 
+def _local_plan_path(shard):
+    base = os.environ.get('VISION_CACHE_DIR') or os.path.join(ROOT, '.work', 'vision-cache')
+    return os.path.join(base, f'shard-{shard:02d}.json')
+
+
 def load_plan_cache(shard=None):
-    """One small JSON per shard instead of thousands of per-image GETs."""
-    from . import r2
-    if not r2.r2_enabled():
-        return {}
+    """Local shard files first; one small JSON instead of thousands of GETs."""
     out = {}
     shards = int(config().get('shards') or 4)
     idxs = [shard] if shard is not None else list(range(shards))
     for i in idxs:
-        key = f'{plan_cache_prefix()}/shard-{i:02d}.json.gz'
+        p = _local_plan_path(i)
         try:
-            if r2.exists(key):
-                out.update(r2.get_json_gz(key) or {})
+            if os.path.exists(p):
+                out.update(json.load(open(p, encoding='utf-8')) or {})
         except Exception:  # noqa: BLE001
             pass
+    from . import r2
+    if r2.r2_enabled():
+        for i in idxs:
+            key = f'{plan_cache_prefix()}/shard-{i:02d}.json.gz'
+            try:
+                if r2.exists(key):
+                    out.update(r2.get_json_gz(key) or {})
+            except Exception:  # noqa: BLE001
+                pass
     return out
 
 
 def save_plan_cache(shard, data):
+    p = _local_plan_path(shard)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False)
     from . import r2
-    if not r2.r2_enabled():
-        return
-    r2.put_json_gz(f'{plan_cache_prefix()}/shard-{shard:02d}.json.gz', data)
+    if r2.r2_enabled():
+        r2.put_json_gz(f'{plan_cache_prefix()}/shard-{shard:02d}.json.gz', data)
 
 
 def classify_many(items, workers=None, limit=None):
