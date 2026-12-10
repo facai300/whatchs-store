@@ -9,7 +9,7 @@ on:
         description: 'preview | production | dry-run'
         default: 'dry-run'
       sources:
-        description: 'all | feifan,ka_watch,src3'
+        description: 'all | feifan,ka_watch,src3,src3'
         default: 'all'
       allow_partial:
         description: 'deploy mixed fresh + last-good data'
@@ -58,7 +58,7 @@ jobs:
         run: echo "run_id=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - id: check
         env:
-          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch' }}
+          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch,src3' }}
         run: |
           python3 scripts/preflight.py --run-id "${{ steps.meta.outputs.run_id }}" \
             --sources "$INPUT_SOURCES" --json-out .work/preflight.json
@@ -94,7 +94,7 @@ jobs:
           python-version: '3.12'
       - run: python3 -m pip install --no-cache-dir requests boto3
       - name: Fetch ${{ matrix.source }}
-        if: inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('feifan,ka_watch', matrix.source)))
+        if: inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('feifan,ka_watch,src3', matrix.source)))
         env:
           GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
@@ -102,7 +102,7 @@ jobs:
             --run-id "$GITHUB_RUN_ID" --resume --upload \
             --simulate-failure "${{ inputs.simulate_failure }}" || echo "fetch_exit=$?"
       - uses: actions/upload-artifact@v4
-        if: always() && inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('feifan,ka_watch', matrix.source)))
+        if: always() && inputs.skip_fetch != true && (inputs.sources == 'all' || contains(inputs.sources, matrix.source) || (inputs.sources == '' && contains('feifan,ka_watch,src3', matrix.source)))
         with:
           name: fetch-${{ matrix.source }}
           include-hidden-files: true
@@ -127,9 +127,9 @@ jobs:
       - run: python3 -m pip install --no-cache-dir requests boto3
       - name: Vision shard ${{ matrix.shard }}
         env:
-          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch' }}
+          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch,src3' }}
         run: |
-          SRC="$INPUT_SOURCES"; [ "$SRC" = "all" ] && SRC="feifan,ka_watch"
+          SRC="$INPUT_SOURCES"; [ "$SRC" = "all" ] && SRC="feifan,ka_watch,src3"
           python3 scripts/vision_pass.py --sources "$SRC" \
             --shard "${{ matrix.shard }}/4" --work-dir .work || echo "vision_exit=$?"
 
@@ -151,10 +151,10 @@ jobs:
           merge-multiple: true
       - name: Plan catalog
         env:
-          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch' }}
+          INPUT_SOURCES: ${{ inputs.sources || 'feifan,ka_watch,src3' }}
           GITHUB_RUN_ID: ${{ needs.preflight.outputs.run_id }}
         run: |
-          SRC="$INPUT_SOURCES"; [ "$SRC" = "all" ] && SRC="feifan,ka_watch"
+          SRC="$INPUT_SOURCES"; [ "$SRC" = "all" ] && SRC="feifan,ka_watch,src3"
           python3 scripts/sync_plan.py --run-id "$GITHUB_RUN_ID" \
             --sources "$SRC" --work-dir .work --upload
           python3 scripts/r2_capacity.py --warn-gb 6 --hard-gb 8 || true
