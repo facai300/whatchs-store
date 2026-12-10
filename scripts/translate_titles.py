@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lang', required=True)
-    ap.add_argument('--sources', default='muzi')
+    ap.add_argument('--sources', default='feifan,ka_watch')
     ap.add_argument('--batch', type=int, default=20)
     ap.add_argument('--max-batches', type=int, default=0)
     ap.add_argument('--deadline', type=int, default=0)
