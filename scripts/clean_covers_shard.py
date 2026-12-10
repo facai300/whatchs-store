@@ -83,7 +83,9 @@ def main():
                     r2.put_file(path, f'covers/{sid}/{iid}.webp',
                                 'image/webp', 'public,max-age=31536000,immutable')
                 elif args.local_out:
-                    dst_dir = os.path.join(args.local_out, 'covers', 'x')
+                    src_name = item_map.get(iid, {}).get('source', '')
+                    sid = SOURCE_IDS.get(src_name, 'other')
+                    dst_dir = os.path.join(args.local_out, 'covers', sid)
                     os.makedirs(dst_dir, exist_ok=True)
                     shutil.copy(path, os.path.join(dst_dir, f'{iid}.webp'))
                 ok += 1
@@ -110,10 +112,10 @@ def main():
         existing.update(done)
         r2.put_json_gz(key, existing)
     elif args.local_out:
-        local = os.path.join(args.work_dir, 'clean-map.json')
-        existing = json.load(open(local, encoding='utf-8')) if os.path.exists(local) else {}
-        existing.update(done)
-        json.dump(existing, open(local, 'w', encoding='utf-8'), ensure_ascii=False)
+        mp = os.path.join(args.local_out, 'clean-map')
+        os.makedirs(mp, exist_ok=True)
+        with open(os.path.join(mp, f'shard-{args.shard:02d}.json'), 'w', encoding='utf-8') as f:
+            json.dump(done, f, ensure_ascii=False)
 
     for f in failures[:3]:
         print('  FAIL', f['id'], f['error'], flush=True)
