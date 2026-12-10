@@ -1,0 +1,53 @@
+{
+  "sources": [
+    {
+      "id": "muzi",
+      "name": "木子",
+      "album": "_ddZtGxQHC4kS3yFINQf6h2JWVmi7Sl-3S6k7F_g",
+      "storeAlbum": "_ddZqflNyUHyJC6Vnm_y5_PRgJqKEiwZhTohvppw",
+      "mode": "public",
+      "classify": "tags",
+      "enabled": true,
+      "expectedCount": 119800,
+      "dedupe_title": false
+    },
+    {
+      "id": "taizi",
+      "name": "太子男装",
+      "album": "_dFytGXX6koo-d7WOM1mhUFsiF_M0LmkSoCA-ozA",
+      "mode": "proxy",
+      "classify": "title_brand",
+      "targetSection": "clothing",
+      "jeansBucket": true,
+      "enabled": true,
+      "expectedCount": 206700
+    },
+    {
+      "id": "belts",
+      "name": "腰带货源",
+      "album": "_dwbtGaQX2J7natZYtzud6PjpR1cAcADIoXtS7-g",
+      "mode": "proxy",
+      "classify": "title_brand",
+      "targetSection": "belts",
+      "enabled": true,
+      "expectedCount": 1378
+    },
+    {
+      "id": "new1",
+      "name": "新货源",
+      "album": "_dNJtGBxRzC-d97Uukn2ypWcfYAuDeCnoTruDQQg",
+      "mode": "proxy",
+      "classify": "tags",
+      "targetSection": "bags",
+      "enabled": false,
+      "scheduled": false,
+      "dedupe": true,
+      "expectedCount": 0,
+      "tagFetch": true,
+      "defaultBrand": "Hermes",
+      "dedupe_images": true,
+      "leafBy": "brand",
+      "cap": 10000
+    }
+  ]
+}
