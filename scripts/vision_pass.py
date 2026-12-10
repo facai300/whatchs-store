@@ -51,15 +51,23 @@ def main():
             continue
         items, counts = vision_candidates.select(
             args.work_dir, sid, src, cfg, tag_sec, sync_plan.section_from_name, shard=idx)
-        cached = glm.prefetch([it['image'] for it in items]) if items else {}
-        items = [it for it in items if it['image'] not in cached]
-        counts['cached'] = len(cached)
+        shard_cache = glm.load_plan_cache(shard=idx)
+        before = len(items)
+        items = [it for it in items
+                 if (shard_cache.get(it['id']) or {}).get('image') != it['image']]
+        counts['cached'] = before - len(items)
         items = items[:limit]
         print(f'  {sid}: shard {args.shard} candidates={len(items)} pool={counts}', flush=True)
         if not items or args.dry_run:
             continue
         jobs = [(it['id'], it['image'], it['title']) for it in items]
-        glm.classify_many(jobs, limit=limit)
+        res = glm.classify_many(jobs, limit=limit)
+        merged = dict(shard_cache)
+        for k, v in (res or {}).items():
+            if v:
+                merged[k] = v
+        if jobs:
+            glm.save_plan_cache(idx, merged)
         grand['selected'] += len(items)
         grand['sent'] += glm.stats()['calls']
         print(f"  {sid}: vision {glm.stats()}", flush=True)
