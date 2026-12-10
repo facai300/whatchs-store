@@ -77,6 +77,12 @@ def put_json_gz(key, obj):
     put_bytes(key, gzip.compress(raw, 6), 'application/json', encoding='gzip')
 
 
+def put_json_plain(key, obj, cache='public,max-age=31536000,immutable'):
+    """Store uncompressed JSON; the Worker proxies it without gzip ambiguity."""
+    raw = json.dumps(obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    put_bytes(key, raw, 'application/json', cache)
+
+
 def get_json_gz(key):
     return json.loads(gzip.decompress(get_bytes(key)).decode('utf-8'))
 
