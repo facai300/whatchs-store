@@ -12,7 +12,7 @@ import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib.sources import get_source, PROXY  # noqa: E402
+from lib.sources import get_source, PROXY, proxy_url  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -116,7 +116,7 @@ def proxy_tags(src, args):
     import requests
     proxy = args.proxy_url or src.get('proxy') or PROXY
     try:
-        r = requests.get(f'{proxy}?album={src["album"]}&op=tags', timeout=args.timeout)
+        r = requests.get(proxy_url(src['album'], 'tags', base=proxy), timeout=args.timeout)
         j = r.json()
         res = j.get('result') or {}
         all_tags = res.get('allTags') or []
@@ -160,8 +160,7 @@ def fetch_proxy_tags(src, args, state):
         ts = cursors.get(str(tid), '')
         pages = 0
         while pages < args.max_pages_per_tag:
-            u = (f'{proxy}?album={album}&op=tag_items&tag={tid}'
-                 f'&ts={urllib.parse.quote(str(ts))}')
+            u = proxy_url(album, 'tag_items', base=proxy, tag=tid, ts=str(ts))
             last_err = None
             for attempt in range(args.retries):
                 try:
@@ -235,7 +234,7 @@ def fetch_proxy(src, args, state):
     pages = 0
     last_good = state.get('lastGood') or 0
     while pages < args.max_pages:
-        url = f'{proxy}?album={album}&op=items&ts={urllib.parse.quote(str(ts))}'
+        url = proxy_url(album, 'items', base=proxy, ts=str(ts))
         last_err = None
         for attempt in range(args.retries):
             try:
@@ -360,7 +359,7 @@ def main():
     ap.add_argument('--force', action='store_true')
     args = ap.parse_args()
 
-    if args.upload and not os.environ.get('R2_BUCKET'):
+    if args.upload and not (os.environ.get('B2_BUCKET') or os.environ.get('R2_BUCKET')):
         args.upload = False
     src = get_source(args.source)
     if src.get('enabled') is False and not args.force:
