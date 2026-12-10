@@ -53,6 +53,8 @@ def check_proxy(src):
 
 
 def check_storage(run_id):
+    if os.environ.get('LOCAL_ARTIFACTS'):
+        return {'ok': True, 'mode': 'local'}
     try:
         from lib import r2
         key = f'meta/probes/{run_id}.json'
