@@ -56,7 +56,11 @@ jobs:
           import json, urllib.request
           m = json.load(open('public/catalog/manifest.json'))
           url = f"{m['assetBase']}/catalog/v/{m['buildId']}/products/00.json.gz"
-          req = urllib.request.Request(url, headers={'Origin': 'http://whatchs.freepage.cc'})
+          req = urllib.request.Request(url, headers={
+              'Origin': 'http://whatchs.freepage.cc',
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36',
+              'Accept': '*/*',
+          })
           r = urllib.request.urlopen(req, timeout=60)
           acao = r.headers.get('Access-Control-Allow-Origin')
           print('R2', url, 'status', r.status, 'ACAO', acao)
