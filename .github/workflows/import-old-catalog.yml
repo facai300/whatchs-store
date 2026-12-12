@@ -95,8 +95,8 @@ jobs:
           FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
         run: |
           sudo apt-get update && sudo apt-get install -y lftp
-          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; set xfer:parallel 2; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; mirror -R --delete --parallel=2 --exclude-glob catalog/manifest.json --exclude-glob index.html ./dist/ '$FTP_REMOTE_DIR/';"
-          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/manifest.json; put -O '$FTP_REMOTE_DIR' dist/index.html;"
+          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; set xfer:parallel 2; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; mirror -R --delete --ignore-time --parallel=2 --exclude-glob catalog/manifest.json --exclude-glob index.html ./dist/ '$FTP_REMOTE_DIR/';"
+          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/manifest.json; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/feed.json; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/search-lite.json; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/brands.json; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/index-meta.json; put -O '$FTP_REMOTE_DIR' dist/index.html;"
 
       - name: Verify site
         if: inputs.mode != 'dry-run'
