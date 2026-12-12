@@ -1,0 +1,103 @@
+name: import-old-catalog
+
+on:
+  schedule:
+    - cron: '0 22 * * 1'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run | production'
+        default: 'dry-run'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: import-old-catalog
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python3 -m pip install --no-cache-dir requests
+          npm install --no-audit --no-fund
+
+      - name: Import old Pages catalog
+        run: python3 scripts/import_old_catalog.py
+
+      - name: Check imported manifest
+        run: |
+          python3 - <<'PY'
+          import json
+          m = json.load(open('public/catalog/manifest.json'))
+          s = m['store']
+          chunks = sum(len(l.get('chunks') or []) for sec in m['sections'] for l in sec['leaves'])
+          print('name', s.get('name'), 'total', s.get('totalItems'), 'build', m.get('buildId'),
+                'base', m.get('assetBase'), 'chunks', chunks)
+          assert s.get('name') == 'Whatchs'
+          assert int(s.get('totalItems') or 0) > 100000
+          assert chunks == 2259
+          PY
+
+      - name: Check R2 CORS
+        if: inputs.mode != 'dry-run'
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          m = json.load(open('public/catalog/manifest.json'))
+          url = f"{m['assetBase']}/catalog/v/{m['buildId']}/products/00.json.gz"
+          req = urllib.request.Request(url, headers={'Origin': 'http://whatchs.freepage.cc'})
+          r = urllib.request.urlopen(req, timeout=60)
+          acao = r.headers.get('Access-Control-Allow-Origin')
+          print('R2', url, 'status', r.status, 'ACAO', acao)
+          if not acao:
+              raise SystemExit('R2 CORS missing for http://whatchs.freepage.cc')
+          PY
+
+      - name: Build site
+        run: npm run build
+
+      - name: Site budget
+        run: python3 scripts/check_site_budget.py --dist dist --forbid catalog/search-index.json --forbid-dir images
+
+      - name: Stage htaccess
+        run: cp deploy/htaccess dist/.htaccess
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-old
+          path: dist
+          include-hidden-files: true
+          retention-days: 30
+
+      - name: Deploy to InfinityFree (FTP)
+        if: inputs.mode != 'dry-run'
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_PORT: ${{ secrets.FTP_PORT }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y lftp
+          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; set xfer:parallel 2; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; mirror -R --delete --parallel=2 --exclude-glob catalog/manifest.json --exclude-glob index.html ./dist/ '$FTP_REMOTE_DIR/';"
+          lftp -c "set ftp:ssl-allow no; set ftp:passive-mode on; set net:max-retries 3; set net:timeout 40; open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:$FTP_PORT; put -O '$FTP_REMOTE_DIR/catalog' dist/catalog/manifest.json; put -O '$FTP_REMOTE_DIR' dist/index.html;"
+
+      - name: Verify site
+        if: inputs.mode != 'dry-run'
+        continue-on-error: true
+        env:
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL }}
+        run: |
+          python3 scripts/verify_site.py --base-url "${SITE_BASE_URL:-http://whatchs.freepage.cc}"
