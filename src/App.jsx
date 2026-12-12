@@ -567,7 +567,7 @@ function ProductPage({ manifest, onContact }) {
         </div>
       </div>
       <div className="pdp-info">
-        <div className="pdp-seller">{item.source} · {t(lang, 'sourceDirect')}</div>
+        <div className="pdp-seller">{manifest?.store?.name || item.source} · {t(lang, 'sourceDirect')}</div>
         <h1>{translated || item.title}</h1>
         <div className="pdp-actions">
           <ContactButton contact={manifest?.store?.contact} label={t(lang, 'consult')} className="pdp-consult" />
@@ -602,7 +602,7 @@ function ProductPage({ manifest, onContact }) {
           ))}
         </div>
         <ContactButton contact={manifest?.store?.contact} label="Contact US" className="pdp-contact-us" />
-        <p className="pdp-note">{item.source} · {t(lang, 'sourceNote')}</p>
+        <p className="pdp-note">{manifest?.store?.name || item.source} · {t(lang, 'sourceNote')}</p>
       </div>
       <button
         className="pdp-whatsapp"
