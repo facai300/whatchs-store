@@ -132,6 +132,10 @@ function useManifest() {
   useEffect(() => {
     getManifest().then(setManifest).catch(() => setManifest({ error: true }))
   }, [])
+  useEffect(() => {
+    const name = manifest?.store?.name
+    if (name) document.title = name
+  }, [manifest])
   return manifest
 }
 
