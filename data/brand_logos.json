@@ -1,0 +1,95 @@
+{
+ "watches-rolex": {
+  "brand": "Rolex",
+  "slug": "rolex",
+  "domain": "rolex.com",
+  "wiki": "Rolex"
+ },
+ "watches-panerai": {
+  "brand": "Panerai",
+  "slug": "panerai",
+  "domain": "panerai.com",
+  "wiki": "Panerai",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Panerai_logo.svg"
+ },
+ "watches-audemars-piguet": {
+  "brand": "Audemars Piguet",
+  "slug": "audemars-piguet",
+  "domain": "audemarspiguet.com",
+  "wiki": "Audemars Piguet"
+ },
+ "watches-omega": {
+  "brand": "Omega",
+  "slug": "omega",
+  "domain": "omegawatches.com",
+  "wiki": "Omega SA"
+ },
+ "watches-cartier": {
+  "brand": "Cartier",
+  "slug": "cartier",
+  "domain": "cartier.com",
+  "wiki": "Cartier (brand)",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Cartier_logo.png"
+ },
+ "watches-jaeger-le-coutre": {
+  "brand": "Jaeger-LeCoultre",
+  "slug": "jaeger-lecoultre",
+  "domain": "jaeger-lecoultre.com",
+  "wiki": "Jaeger-LeCoultre"
+ },
+ "watches-richard-miller": {
+  "brand": "Richard Mille",
+  "slug": "richard-mille",
+  "domain": "richardmille.com",
+  "wiki": "Richard Mille"
+ },
+ "watches-patek-philippe": {
+  "brand": "Patek Philippe",
+  "slug": "patek-philippe",
+  "domain": "patek.com",
+  "wiki": "Patek Philippe SA"
+ },
+ "watches-iwc": {
+  "brand": "IWC",
+  "slug": "iwc",
+  "domain": "iwc.com",
+  "wiki": "IWC Schaffhausen"
+ },
+ "watches-longines": {
+  "brand": "Longines",
+  "slug": "longines",
+  "domain": "longines.com",
+  "wiki": "Longines"
+ },
+ "watches-vacheron-constantin": {
+  "brand": "Vacheron Constantin",
+  "slug": "vacheron-constantin",
+  "domain": "vacheron-constantin.com",
+  "wiki": "Vacheron Constantin"
+ },
+ "watches-chanel": {
+  "brand": "Chanel",
+  "slug": "chanel",
+  "domain": "chanel.com",
+  "wiki": "Chanel"
+ },
+ "watches-armani": {
+  "brand": "Armani",
+  "slug": "armani",
+  "domain": "armani.com",
+  "wiki": "Giorgio Armani",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/1/13/Armani_logo.svg"
+ },
+ "watches-tag-heuer": {
+  "brand": "TAG Heuer",
+  "slug": "tag-heuer",
+  "domain": "tagheuer.com",
+  "wiki": "TAG Heuer"
+ },
+ "watches-breitling": {
+  "brand": "Breitling",
+  "slug": "breitling",
+  "domain": "breitling.com",
+  "wiki": "Breitling SA"
+ }
+}
