@@ -604,15 +604,6 @@ function ProductPage({ manifest, onContact }) {
         <ContactButton contact={manifest?.store?.contact} label="Contact US" className="pdp-contact-us" />
         <p className="pdp-note">{manifest?.store?.name || item.source} · {t(lang, 'sourceNote')}</p>
       </div>
-      <button
-        className="pdp-whatsapp"
-        aria-label={t(lang, 'contactService')}
-        onClick={() => {
-          const wa = (manifest?.store?.contact?.whatsapp || '').replace(/[^\d]/g, '')
-          if (wa) window.open(`https://wa.me/${wa}`, '_blank')
-          else onContact()
-        }}
-      >☏</button>
     </div>
   )
 }
@@ -779,15 +770,42 @@ function BottomNav({ onContact }) {
   )
 }
 
+const prettyPhone = (s) => {
+  const raw = String(s || '').trim()
+  const d = raw.replace(/[^\d]/g, '')
+  if (!d) return raw
+  if (d.startsWith('86') && d.length === 13) return `+86 ${d.slice(2, 5)} ${d.slice(5, 9)} ${d.slice(9)}`
+  return raw.startsWith('+') ? raw : `+${d}`
+}
+
 function ContactSheet({ contact, onClose }) {
   const [lang] = useL()
-  const whatsapp = (contact?.whatsapp || '').replace(/[^\d]/g, '')
+  const [copied, setCopied] = useState(false)
+  const raw = contact?.whatsapp || ''
+  const whatsapp = raw.replace(/[^\d]/g, '')
+  const display = prettyPhone(raw)
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(display) } catch { /* ignore */ }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
   return (
     <div className="modal" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <h3>{t(lang, 'contactService')}</h3>
         {whatsapp ? (
-          <a className="btn" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">WhatsApp</a>
+          <div className="contact-card">
+            <div className="contact-label">{t(lang, 'whatsapp')}</div>
+            <div className="contact-number">{display}</div>
+            <div className="contact-actions">
+              <a className="btn" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">
+                {t(lang, 'chatOnWhatsApp')}
+              </a>
+              <button className="btn ghost" onClick={copy}>
+                {copied ? t(lang, 'copied') : t(lang, 'copyNumber')}
+              </button>
+            </div>
+          </div>
         ) : (
           <p className="muted">{t(lang, 'noContact')} catalog/manifest.json → store.contact</p>
         )}
@@ -795,6 +813,15 @@ function ContactSheet({ contact, onClose }) {
         <button className="btn ghost" onClick={onClose}>{t(lang, 'close')}</button>
       </div>
     </div>
+  )
+}
+
+function ContactBall({ onOpen }) {
+  const [lang] = useL()
+  return (
+    <button className="contact-ball" aria-label={t(lang, 'contactService')} onClick={onOpen}>
+      <span aria-hidden="true">✆</span>
+    </button>
   )
 }
 
@@ -816,8 +843,9 @@ export default function App() {
         <Route path="*" element={<Home manifest={manifest} onContact={() => setContactOpen(true)} />} />
       </Routes>
       {!hideNav ? <BottomNav onContact={() => setContactOpen(true)} /> : null}
-      {contactOpen ? <ContactSheet contact={manifest?.store?.contact} onClose={() => setContactOpen(false)} /> : null}
     </div>
+    <ContactBall onOpen={() => setContactOpen(true)} />
+    {contactOpen ? <ContactSheet contact={manifest?.store?.contact} onClose={() => setContactOpen(false)} /> : null}
     </LangCtx.Provider>
   )
 }
