@@ -98,11 +98,13 @@ def main():
         logos = json.load(open(os.path.join(ROOT, 'data', 'brand_logos.json'), encoding='utf-8'))
     except Exception:  # noqa: BLE001
         pass
+    asset_base = (manifest.get('assetBase') or '').rstrip('/')
     for sec in manifest.get('sections') or []:
         for leaf in sec.get('leaves') or []:
             meta = logos.get(leaf.get('id'))
             if meta:
-                leaf['logo'] = f"/logos/watches/{meta['slug']}.webp"
+                leaf['logo'] = (f"{asset_base}/logos/watches/{meta['slug']}.webp"
+                                if asset_base else f"/logos/watches/{meta['slug']}.webp")
             else:
                 leaf.pop('logo', None)
 
