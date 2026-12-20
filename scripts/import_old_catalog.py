@@ -93,6 +93,19 @@ def main():
         st['sourceNote'] = store['sourceNote']
     # keep the old subtitle (Footwear · Clothing · ...)
 
+    logos = {}
+    try:
+        logos = json.load(open(os.path.join(ROOT, 'data', 'brand_logos.json'), encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        pass
+    for sec in manifest.get('sections') or []:
+        for leaf in sec.get('leaves') or []:
+            meta = logos.get(leaf.get('id'))
+            if meta:
+                leaf['logo'] = f"/logos/watches/{meta['slug']}.webp"
+            else:
+                leaf.pop('logo', None)
+
     with open(os.path.join(args.out, 'manifest.json'), 'w', encoding='utf-8') as f:
         json.dump(manifest, f, ensure_ascii=False, separators=(',', ':'))
     print(f"IMPORT leaves={done}/{len(chunks)} bytes={total_bytes} "
