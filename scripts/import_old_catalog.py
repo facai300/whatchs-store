@@ -113,13 +113,32 @@ def main():
         leaf_covers = json.load(open(os.path.join(ROOT, 'data', 'leaf_covers.json'), encoding='utf-8'))
     except Exception:  # noqa: BLE001
         pass
+    def leaf_item_ids(leaf):
+        ids = set()
+        for rel in leaf.get('chunks') or []:
+            p = os.path.join(leaves_dir, os.path.basename(rel))
+            try:
+                with open(p, encoding='utf-8') as f:
+                    data = json.load(f)
+            except Exception:  # noqa: BLE001
+                continue
+            for it in data.get('items') or []:
+                if it.get('i'):
+                    ids.add(str(it.get('i')))
+        return ids
+
     for sec in manifest.get('sections') or []:
         for leaf in sec.get('leaves') or []:
             sel = leaf_covers.get(leaf.get('id'))
-            if sel and sel.get('cover'):
-                leaf['cover'] = sel['cover']
-                leaf['coverClean'] = sel['cover']
-                leaf['coverItemId'] = sel.get('itemId', '')
+            if not (sel and sel.get('cover')):
+                continue
+            item_id = str(sel.get('itemId') or '')
+            if item_id and item_id not in leaf_item_ids(leaf):
+                print(f"WARN leaf cover item gone for {leaf.get('id')}: {item_id}; keeping source cover", flush=True)
+                continue
+            leaf['cover'] = sel['cover']
+            leaf['coverClean'] = sel['cover']
+            leaf['coverItemId'] = sel.get('itemId', '')
 
     with open(os.path.join(args.out, 'manifest.json'), 'w', encoding='utf-8') as f:
         json.dump(manifest, f, ensure_ascii=False, separators=(',', ':'))
