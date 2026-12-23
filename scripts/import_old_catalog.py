@@ -108,6 +108,19 @@ def main():
             else:
                 leaf.pop('logo', None)
 
+    leaf_covers = {}
+    try:
+        leaf_covers = json.load(open(os.path.join(ROOT, 'data', 'leaf_covers.json'), encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        pass
+    for sec in manifest.get('sections') or []:
+        for leaf in sec.get('leaves') or []:
+            sel = leaf_covers.get(leaf.get('id'))
+            if sel and sel.get('cover'):
+                leaf['cover'] = sel['cover']
+                leaf['coverClean'] = sel['cover']
+                leaf['coverItemId'] = sel.get('itemId', '')
+
     with open(os.path.join(args.out, 'manifest.json'), 'w', encoding='utf-8') as f:
         json.dump(manifest, f, ensure_ascii=False, separators=(',', ':'))
     print(f"IMPORT leaves={done}/{len(chunks)} bytes={total_bytes} "
