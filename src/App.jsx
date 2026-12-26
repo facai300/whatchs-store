@@ -267,12 +267,19 @@ function SearchButton() {
   )
 }
 
-function LeafTile({ leaf }) {
+function CategoryButton({ onCategory }) {
+  const [lang] = useL()
+  return (
+    <button className="icon-btn" onClick={onCategory} aria-label={t(lang, 'category')}>☰</button>
+  )
+}
+
+function LeafTile({ leaf, onClick }) {
   const [lang] = useL()
   const [logoOk, setLogoOk] = useState(true)
   const label = leafLabel(leaf, lang)
   return (
-    <Link to={`/leaf/${leaf.id}`} className="leaf-tile">
+    <Link to={`/leaf/${leaf.id}`} className="leaf-tile" onClick={onClick}>
       <div className="thumb">
         {leaf.logo && logoOk ? (
           <img className="leaf-logo" src={leaf.logo} alt={label} loading="lazy"
@@ -322,7 +329,7 @@ function FeedCard({ item }) {
   )
 }
 
-function Home({ manifest, onContact }) {
+function Home({ manifest, onContact, onCategory }) {
   const [lang] = useL()
   const items = useFeed(manifest, lang)
   const [tab, setTab] = useState('all')
@@ -336,7 +343,7 @@ function Home({ manifest, onContact }) {
   const heroImgs = feed.slice(0, 8)
   return (
     <>
-      <PdpTopBar storeName={manifest.store?.name} onContact={onContact} />
+      <PdpTopBar storeName={manifest.store?.name} onContact={onContact} onCategory={onCategory} />
       <CategoryHero
         title={manifest.store?.name || t(lang, 'storeName')}
         cn
@@ -380,7 +387,7 @@ function Home({ manifest, onContact }) {
   )
 }
 
-function LeafPage({ manifest }) {
+function LeafPage({ manifest, onCategory }) {
   const { leafId } = useParams()
   const [lang] = useL()
   const [titles, setTitles] = useState({})
@@ -456,7 +463,7 @@ function LeafPage({ manifest }) {
 
   return (
     <>
-      <TopBar title={`${label} · ${leaf.count}`} back right={<SearchButton />} />
+      <TopBar title={`${label} · ${leaf.count}`} back right={<><CategoryButton onCategory={onCategory} /><SearchButton /></>} />
       <CategoryHero
         title={label}
         cn={!latin}
@@ -492,12 +499,12 @@ function LeafPage({ manifest }) {
   )
 }
 
-function PdpTopBar({ storeName, onContact }) {
+function PdpTopBar({ storeName, onContact, onCategory }) {
   const [lang] = useL()
   return (
     <header className="pdp-topbar">
       <div className="pdp-top-left">
-        <Link className="pdp-topitem" to="/">☰ <span>{t(lang, 'category')}</span></Link>
+        <button className="pdp-topitem" onClick={onCategory}>☰ <span>{t(lang, 'category')}</span></button>
         <Link className="pdp-topitem" to="/search">⌕ <span>{t(lang, 'search')}</span></Link>
       </div>
       <div className="pdp-brand">
@@ -512,7 +519,7 @@ function PdpTopBar({ storeName, onContact }) {
   )
 }
 
-function ProductPage({ manifest, onContact }) {
+function ProductPage({ manifest, onContact, onCategory }) {
   const { id } = useParams()
   const [lang] = useL()
   const { loading, item } = useProduct(id, manifest)
@@ -552,7 +559,7 @@ function ProductPage({ manifest, onContact }) {
 
   return (
     <div className="pdp-page">
-      <PdpTopBar storeName={manifest?.store?.name} onContact={onContact} />
+      <PdpTopBar storeName={manifest?.store?.name} onContact={onContact} onCategory={onCategory} />
       <div className="pdp-main-grid">
         <div className="pdp-main-wrap">
           <img
@@ -614,7 +621,7 @@ function ProductPage({ manifest, onContact }) {
   )
 }
 
-function SectionPage({ manifest }) {
+function SectionPage({ manifest, onCategory }) {
   const { sectionId } = useParams()
   const [lang] = useL()
   const [titles, setTitles] = useState({})
@@ -679,7 +686,7 @@ function SectionPage({ manifest }) {
 
   return (
     <>
-      <TopBar title={secLabel} back right={<SearchButton />} />
+      <TopBar title={secLabel} back right={<><CategoryButton onCategory={onCategory} /><SearchButton /></>} />
       <CategoryHero
         title={secLabel}
         kicker={`${section.leaves.length} ${t(lang, 'category')}`}
@@ -713,7 +720,7 @@ function SectionPage({ manifest }) {
   )
 }
 
-function SearchPage({ manifest }) {
+function SearchPage({ manifest, onCategory }) {
   const [lang] = useL()
   const items = useSearchLite(manifest, lang)
   const [q, setQ] = useState('')
@@ -725,7 +732,7 @@ function SearchPage({ manifest }) {
   const results = q.trim() ? fuse.search(q).map((r) => r.item) : []
   return (
     <>
-      <TopBar title={t(lang, 'search')} back />
+      <TopBar title={t(lang, 'search')} back right={<CategoryButton onCategory={onCategory} />} />
       <div className="leaf-toolbar">
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t(lang, 'searchPlaceholder')} />
       </div>
@@ -761,14 +768,78 @@ function ContactButton({ contact, label, className = 'btn' }) {
   )
 }
 
-function BottomNav({ onContact }) {
+const SECTION_ICONS = { clothing: '🧥', sneakers: '👟', bags: '👜', watches: '⌚', belts: '🪢', accessories: '💍' }
+
+function CategorySheet({ manifest, onClose }) {
+  const [lang] = useL()
+  const location = useLocation()
+  const sections = manifest?.sections || []
+  const initialId = useMemo(() => {
+    const parts = location.pathname.split('/')
+    if (parts[1] === 'section' && parts[2]) return parts[2]
+    if (parts[1] === 'leaf' && parts[2]) {
+      const hit = sections.find((s) => (s.leaves || []).some((l) => l.id === parts[2]))
+      if (hit) return hit.id
+    }
+    return sections[0]?.id || ''
+  }, [location.pathname, sections])
+  const [activeId, setActiveId] = useState(initialId)
+  useEffect(() => { setActiveId(initialId) }, [initialId])
+  useEffect(() => {
+    if (sections.length && !sections.some((s) => s.id === activeId)) setActiveId(sections[0].id)
+  }, [sections, activeId])
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+  if (!manifest) return null
+  const active = sections.find((s) => s.id === activeId) || sections[0]
+  return (
+    <div className="cat-modal" onClick={onClose} role="dialog" aria-modal="true" aria-label={t(lang, 'category')}>
+      <div className="cat-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="cat-sheet-head">
+          <h3>{t(lang, 'category')}</h3>
+          <button className="cat-close" onClick={onClose} aria-label={t(lang, 'close')}>×</button>
+        </div>
+        <div className="cat-sheet-body">
+          <div className="cat-nav">
+            {sections.map((s) => (
+              <button key={s.id} className={active?.id === s.id ? 'active' : ''} onClick={() => setActiveId(s.id)}>
+                <span className="cat-nav-ico" aria-hidden="true">{SECTION_ICONS[s.id] || '▦'}</span>
+                <span>{sectionLabel(s, lang)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="cat-panel">
+            {active ? (
+              <>
+                <div className="cat-panel-head">
+                  <Link to={`/section/${active.id}`} onClick={onClose}>{sectionLabel(active, lang)} ›</Link>
+                  <Link to={`/section/${active.id}`} onClick={onClose}>{t(lang, 'viewAll')} →</Link>
+                </div>
+                <div className="cat-leaf-grid">
+                  {active.leaves.map((leaf) => (
+                    <LeafTile key={leaf.id} leaf={leaf} onClick={onClose} />
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function BottomNav({ onContact, onCategory }) {
   const { pathname } = useLocation()
   const [lang] = useL()
   return (
     <nav className="bottom-nav">
-      <Link className={pathname === '/' ? 'active' : ''} to="/">
+      <button className={pathname === '/' ? 'active' : ''} onClick={onCategory}>
         <span className="nav-icon">▦</span><span>{t(lang, 'category')}</span>
-      </Link>
+      </button>
       <button onClick={onContact}>
         <span className="nav-icon">☏</span><span>{t(lang, 'contact')}</span>
       </button>
@@ -835,22 +906,25 @@ export default function App() {
   const manifest = useManifest()
   const [lang, setLang] = useLang()
   const [contactOpen, setContactOpen] = useState(false)
+  const [categoryOpen, setCategoryOpen] = useState(false)
   const location = useLocation()
   const hideNav = location.pathname.startsWith('/product/')
+  const openCategory = () => setCategoryOpen(true)
   return (
     <LangCtx.Provider value={[lang, setLang]}>
     <div className={`app-shell ${hideNav ? 'pdp-shell' : ''}`}>
       <Routes>
-        <Route path="/" element={<Home manifest={manifest} onContact={() => setContactOpen(true)} />} />
-        <Route path="/section/:sectionId" element={<SectionPage manifest={manifest} />} />
-        <Route path="/leaf/:leafId" element={<LeafPage manifest={manifest} />} />
-        <Route path="/product/:id" element={<ProductPage manifest={manifest} onContact={() => setContactOpen(true)} />} />
-        <Route path="/search" element={<SearchPage manifest={manifest} />} />
-        <Route path="*" element={<Home manifest={manifest} onContact={() => setContactOpen(true)} />} />
+        <Route path="/" element={<Home manifest={manifest} onContact={() => setContactOpen(true)} onCategory={openCategory} />} />
+        <Route path="/section/:sectionId" element={<SectionPage manifest={manifest} onCategory={openCategory} />} />
+        <Route path="/leaf/:leafId" element={<LeafPage manifest={manifest} onCategory={openCategory} />} />
+        <Route path="/product/:id" element={<ProductPage manifest={manifest} onContact={() => setContactOpen(true)} onCategory={openCategory} />} />
+        <Route path="/search" element={<SearchPage manifest={manifest} onCategory={openCategory} />} />
+        <Route path="*" element={<Home manifest={manifest} onContact={() => setContactOpen(true)} onCategory={openCategory} />} />
       </Routes>
-      {!hideNav ? <BottomNav onContact={() => setContactOpen(true)} /> : null}
+      {!hideNav ? <BottomNav onContact={() => setContactOpen(true)} onCategory={openCategory} /> : null}
     </div>
     <ContactBall onOpen={() => setContactOpen(true)} />
+    {categoryOpen ? <CategorySheet manifest={manifest} onClose={() => setCategoryOpen(false)} /> : null}
     {contactOpen ? <ContactSheet contact={manifest?.store?.contact} onClose={() => setContactOpen(false)} /> : null}
     </LangCtx.Provider>
   )
