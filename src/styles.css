@@ -545,7 +545,7 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 11p
   border-bottom: 1px solid #f0f0f0;
 }
 .pdp-top-left { display: flex; gap: 22px; min-width: 220px; }
-.pdp-topitem { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #1e2028; }
+.pdp-topitem { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #1e2028; border: 0; background: transparent; padding: 0; cursor: pointer; text-decoration: none; }
 .pdp-brand {
   flex: 1;
   display: flex;
@@ -812,4 +812,71 @@ html[dir="rtl"] .contact-ball { right: auto; left: 24px; }
 .leaf-logo {
   width: 100%; height: 100%; object-fit: contain; padding: 20%;
   background: #fff; box-sizing: border-box;
+}
+
+/* category sheet (left tab list + right leaf grid) */
+.cat-modal {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(17, 24, 39, .42);
+  display: flex; align-items: center; justify-content: center;
+  padding: 18px;
+}
+.cat-sheet {
+  width: 100%; max-width: 720px; height: min(78vh, 720px);
+  background: #f3f4f6; border-radius: 22px; overflow: hidden;
+  display: flex; flex-direction: column;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .25);
+}
+.cat-sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px 10px; background: #fff;
+}
+.cat-sheet-head h3 { margin: 0; font-size: 16px; font-weight: 600; color: #111827; }
+.cat-close {
+  width: 30px; height: 30px; border: 0; border-radius: 50%;
+  background: #f3f4f6; color: #374151; font-size: 20px; line-height: 1;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.cat-close:hover { background: #e5e7eb; }
+.cat-sheet-body {
+  flex: 1; min-height: 0; display: flex; gap: 10px;
+  padding: 0 10px 10px; background: #f3f4f6;
+}
+.cat-nav {
+  width: 112px; flex: 0 0 112px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 0;
+}
+.cat-nav button {
+  display: flex; align-items: center; gap: 8px; text-align: left;
+  border: 0; background: transparent; color: #374151;
+  font-size: 13px; line-height: 1.35; padding: 10px 8px; border-radius: 12px;
+  cursor: pointer;
+}
+.cat-nav button.active { background: #fff; color: #111827; font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+.cat-nav-ico { width: 22px; flex: 0 0 22px; text-align: center; font-size: 18px; }
+.cat-panel {
+  flex: 1; min-width: 0; overflow-y: auto;
+  background: #fff; border-radius: 16px; padding: 14px 12px 20px;
+}
+.cat-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 2px 4px 12px; font-size: 16px; font-weight: 600;
+}
+.cat-panel-head a { color: #111827; text-decoration: none; }
+.cat-panel-head a:last-child { font-size: 12px; font-weight: 400; color: #2563eb; white-space: nowrap; }
+.cat-leaf-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 8px;
+}
+.cat-leaf-grid .leaf-tile .thumb { width: 100%; max-width: 78px; margin: 0 auto; }
+.cat-leaf-grid .leaf-name { font-size: 12px; color: #374151; min-height: 30px; }
+.cat-leaf-grid .leaf-count { font-size: 10px; }
+@media (max-width: 760px) {
+  .cat-modal { padding: 0; align-items: flex-end; }
+  .cat-sheet { max-width: 100%; height: 82vh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .cat-nav { width: 96px; flex-basis: 96px; }
+  .cat-nav button { font-size: 12px; padding: 8px 6px; gap: 6px; }
+  .cat-nav-ico { width: 18px; flex-basis: 18px; font-size: 15px; }
+  .cat-leaf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 6px; }
+  .cat-panel { padding: 12px 8px 16px; }
+  .cat-panel-head { font-size: 14px; }
 }
